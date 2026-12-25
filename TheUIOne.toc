@@ -1,0 +1,24 @@
+## Interface: 16001
+## Title: The UI One
+## Notes: A clean, minimal replacement for the game's HUD: player, target, party, cast bars, buffs, action bars, nameplates, map and chat. /hud moves, resizes and turns parts on and off.
+## Author: Brad
+## Version: 0.1
+## IconTexture: Interface\AddOns\TheUIOne\Media\Leader
+## SavedVariables: TheUIOneDB
+Core\Init.lua
+Core\Look.lua
+Core\Settings.lua
+Core\Anim.lua
+Core\Style.lua
+Core\Parts.lua
+Parts\Units.lua
+Parts\Cast.lua
+Parts\Auras.lua
+Parts\Bars.lua
+Parts\Plates.lua
+Parts\Map.lua
+Parts\Chat.lua
+Parts\Experience.lua
+Parts\Menu.lua
+Edit\Controls.lua
+Edit\EditMode.lua

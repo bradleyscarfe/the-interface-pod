@@ -4,6 +4,7 @@
 ## Author: Brad
 ## Version: 0.1
 ## IconTexture: Interface\AddOns\TheInterfacePod\Media\Leader
+## Group: ThePod
 ## Dependencies: ThePod
 ## SavedVariables: TheInterfacePodDB
 Core\Init.lua

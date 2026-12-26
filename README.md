@@ -27,17 +27,21 @@ Type `/hud` when you are not in a fight.
 
 - **Drag** a part to move it. It settles on a grid, on the edges of other parts and on the middle of the screen.
 - **Click** a part and drag one of its corners to resize it, or right-click it for its options: bar sizes, numbers, portrait, buffs and so on.
-- The **Edit HUD** window turns parts on and off. **Whole HUD** has the dark and light theme, how strong the panels are, and the animations.
+- The **Edit HUD** window turns parts on and off. **Whole HUD** has how strong the panels are and whether the chat fades.
 - **Done** keeps your changes, **Cancel** puts everything back.
+
+The same options, without the dragging, are in the options menu that my addons share: type `/pod`. There, **General** has the dark and light colours and the animations, for all of the addons.
 
 There are no options for fonts, borders or colours. That is on purpose.
 
 ## Install
 
+It needs [The Pod](https://github.com/bradleyscarfe/the-pod), the addon with what my addons share. Install that one the same way.
+
 1. Download this repository with **Code > Download ZIP** and unzip it.
 2. Rename the folder to exactly `TheInterfacePod`.
 3. Move it to `World of Warcraft\_forever_\Interface\AddOns\`.
-4. Restart the game, and check that The Interface Pod is ticked in the AddOns list.
+4. Restart the game, and check that The Pod and The Interface Pod are ticked in the AddOns list.
 
 Turn off other addons that replace the same parts of the HUD, or the two will get in each other's way.
 
@@ -51,11 +55,12 @@ Turn off other addons that replace the same parts of the HUD, or the two will ge
 
 ## Working on it
 
-- `Core/Look.lua` holds every colour, size and font. `Core/Settings.lua` holds every option.
+- `Core/Look.lua` holds every colour, size and font; what all of the addons share comes from The Pod. `Core/Settings.lua` holds every option.
+- The tests and previews expect The Pod in a folder `the-pod` beside this one, or where the variable `THE_POD` says.
 - `lua5.1 tools/test/run.lua` runs the addon in a small stand-in for the game and checks it.
-- `python3 tools/test/preview.py fight preview.png` draws the HUD without the game.
+- `python3 ../the-pod/tools/test/preview.py tools/test/scene.lua preview.png fight` draws the HUD without the game.
 - `python3 tools/make_media.py` draws the pictures in `Media`.
 
 ## Credits
 
-Made by Brad with the help of AI. Text is set in Roboto, Roboto Mono and Roboto Serif, used under the [SIL Open Font License](Media/Fonts/OFL.txt).
+Made by Brad with the help of AI. Text is set in Roboto, Roboto Mono and Roboto Serif, used under the SIL Open Font License; the fonts are in The Pod.

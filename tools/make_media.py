@@ -28,18 +28,16 @@ def shape(name, size, *steps):
         scaled = [n * OVER for n in where]
         if kind == "round":
             scaled = [scaled[0], scaled[1], scaled[2] - 1, scaled[3] - 1]
-            draw.rounded_rectangle(scaled, radius=more["corner"] * OVER, fill=tone, corners=more.get("corners"))
-        elif kind == "circle":
-            draw.ellipse([scaled[0], scaled[1], scaled[2] - 1, scaled[3] - 1], fill=tone)
+            draw.rounded_rectangle(scaled, radius=more["corner"] * OVER, fill=tone)
         else:
-            draw.line(scaled, fill=tone, width=round(more["width"] * OVER), joint="curve")
+            draw.ellipse([scaled[0], scaled[1], scaled[2] - 1, scaled[3] - 1], fill=tone)
     save(name, large.resize((size, size), Image.LANCZOS))
 
 
-def rounded(name, corner, line=None, corners=None, size=64):
-    steps = [("round", (0, 0, size, size), 255, {"corner": corner, "corners": corners})]
+def rounded(name, corner, line=None, size=64):
+    steps = [("round", (0, 0, size, size), 255, {"corner": corner})]
     if line:
-        steps.append(("round", (line, line, size - line, size - line), 0, {"corner": max(0, corner - line), "corners": corners}))
+        steps.append(("round", (line, line, size - line, size - line), 0, {"corner": max(0, corner - line)}))
     shape(name, size, *steps)
 
 
@@ -49,15 +47,8 @@ rounded("Edge", 16, 1 / 0.375)
 rounded("Outline", 16, 2 / 0.375)
 rounded("SlotOn", 0, 2 / 0.375)
 rounded("Small", 4 / 0.375)
-# Drawn at 0.5: a corner of 8 and a line of 1.
-rounded("Window", 16)
-rounded("WindowEdge", 16, 2)
-rounded("Head", 16, corners=(True, True, False, False))
 # Round ends.
 rounded("Pill", 32)
-PILL = ("round", (0, 0, 64, 64), 255, {"corner": 32})
-shape("Left", 64, PILL, ("round", (32, 0, 64, 64), 255, {"corner": 0}))
-shape("Right", 64, PILL, ("round", (0, 0, 32, 64), 255, {"corner": 0}))
 # The map's mask, large as the map can be, and the line around it.
 shape("Round", 512, ("circle", (0, 0, 512, 512), 255, {}))
 shape("Ring", 512, ("circle", (0, 0, 512, 512), 255, {}), ("circle", (2, 2, 510, 510), 0, {}))
@@ -65,8 +56,6 @@ shape("Ring", 512, ("circle", (0, 0, 512, 512), 255, {}), ("circle", (2, 2, 510,
 dash = Image.new("L", (16, 16), 0)
 dash.paste(255, (0, 0, 8, 16))
 save("Dash", dash)
-shape("Close", 32, ("line", (7, 7, 25, 25), 255, {"width": 2.6}), ("line", (25, 7, 7, 25), 255, {"width": 2.6}))
-shape("Down", 32, ("line", (8, 12, 16, 20, 24, 12), 255, {"width": 3}))
 
 for art in sorted((ROOT / "tools" / "art").glob("*.svg")):
     png = cairosvg.svg2png(url=str(art), output_width=64, output_height=64)

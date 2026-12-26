@@ -55,9 +55,9 @@ function Style.Sliced(parent, layer, picture, colour, sub)
 	return texture
 end
 
--- A shape with round ends, for a given height: "pill", or only its "left" or "right" end.
-function Style.Pill(parent, layer, colour, height, picture, sub)
-	local texture = Style.Texture(parent, layer, picture or "pill", colour, sub)
+-- A shape with round ends, for a given height.
+function Style.Pill(parent, layer, colour, height)
+	local texture = Style.Texture(parent, layer, "pill", colour)
 	texture:SetTextureSliceMargins(31, 31, 31, 31)
 	texture:SetScale(height / 64)
 	return texture
@@ -105,7 +105,7 @@ local Bar = {}
 
 -- Values may be hidden from addons, so they go to the game as they are: nothing here looks at them.
 function Bar:Fill(value, max, instantly)
-	local glide = not instantly and UI.Settings.Get("hud", "motion") and STEP.ExponentialEaseOut or STEP.Immediate
+	local glide = not instantly and ThePod.HasMotion() and STEP.ExponentialEaseOut or STEP.Immediate
 	self:SetMinMaxValues(0, max)
 	self:SetValue(value, glide)
 	local trail = self.trail
@@ -192,7 +192,7 @@ function Style.PanelsOn()
 	return UI.Settings.Get("hud", "glass") > 0
 end
 
-UI.Listen("SETTINGS", function(part)
+UI.RegisterMessage("SETTINGS", function(_, part)
 	if part and part ~= "hud" then
 		return
 	end

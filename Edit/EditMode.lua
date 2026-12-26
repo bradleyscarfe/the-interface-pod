@@ -1,16 +1,19 @@
 --[[
 EditMode: move mode and the "Edit HUD" window, opened with /hud. Every part can be dragged, a corner of the chosen one
-changes its size, and the window has its options. The pages are built from the list in Settings.
+changes its size, and the window has its options, as The Pod's options menu does. The pages are built from the list in Settings.
 
 Changes show at once. Done keeps them and Cancel puts back what was there; a fight closes it, keeping them.
 ]]
 
 local _, UI = ...
-local Style, Look, Anim, Parts, Settings, Controls = UI.Style, UI.Look, UI.Anim, UI.Parts, UI.Settings, UI.Controls
+local Style, Look, Parts, Settings = UI.Style, UI.Look, UI.Parts, UI.Settings
+local Widget = ThePod.Widget
 
-local W = Look.window
+local ROW = Look.row
+local WIDTH = Widget.MEDIUM_WIDTH
+local PAGE = WIDTH - 2 * (Widget.PAD + Widget.LINE)
 local GRID = Look.snap
-local SIZE = { key = "scale", name = "Size", kind = "slider", default = 100, low = 50, high = 200, step = 5, unit = "%" }
+local SIZE = Settings.SIZE
 
 local shade, window, before
 local movers = {}
@@ -312,30 +315,30 @@ local function Row(parent, name, high)
 	row.back = Style.Texture(row, "BACKGROUND", "white", "surface")
 	row.back:SetAllPoints()
 	row.text = Style.Text(row, "body")
-	row.text:SetPoint("LEFT", W.pad, 0)
+	row.text:SetPoint("LEFT", ROW.pad, 0)
 	row.text:SetText(name)
 	return row
 end
 
 -- Rows below each other, in one column or two. Gives back how far down it came.
 local function Lay(rows, top, columns)
-	local width = (W.width - 2 * W.pad - (columns - 1) * W.between) / columns
+	local width = (PAGE - (columns - 1) * ROW.between) / columns
 	local down = top
 	for i, row in ipairs(rows) do
 		local column = (i - 1) % columns
 		row:SetWidth(width)
-		row:SetPoint("TOPLEFT", column * (width + W.between), -down)
+		row:SetPoint("TOPLEFT", column * (width + ROW.between), -down)
 		if column == columns - 1 or i == #rows then
-			down = down + row:GetHeight() + W.between
+			down = down + row:GetHeight() + ROW.between
 		end
 	end
 	return down
 end
 
 local function NewPage()
-	local new = CreateFrame("Frame", nil, window)
-	new:SetPoint("TOPLEFT", W.pad, -W.head - W.pad)
-	new:SetPoint("RIGHT", -W.pad, 0)
+	local new = CreateFrame("Frame", nil, window.content)
+	new:SetPoint("TOPLEFT")
+	new:SetWidth(PAGE)
 	new.controls = {}
 	function new:Refresh()
 		for _, control in ipairs(self.controls) do
@@ -345,31 +348,59 @@ local function NewPage()
 	return new
 end
 
-local function Add(on, row, control)
-	control:SetPoint("RIGHT", row, "RIGHT", -W.pad, 0)
-	table.insert(on.controls, control)
+-- A control of The Pod's at the end of a row. It shows what get gives whenever its page is refreshed.
+local function Add(on, row, control, get)
+	control:SetPoint("RIGHT", row, "RIGHT", -ROW.pad, 0)
+	table.insert(on.controls, { Refresh = function()
+		if control.SetChecked then
+			control:SetChecked(get())
+		else
+			control:SetValue(get())
+		end
+	end })
+end
+
+-- One of the two or three pages, in the window's header.
+local function NewTab(parent, onClick)
+	local tab = CreateFrame("Button", nil, parent)
+	tab.text = Style.Text(tab, "label", "text", "CENTER")
+	tab.text:SetPoint("CENTER")
+	tab.line = Style.Texture(tab, "ARTWORK", "white", "gold")
+	tab.line:SetHeight(3)
+	tab.line:SetPoint("BOTTOMLEFT", 12, 0)
+	tab.line:SetPoint("BOTTOMRIGHT", -12, 0)
+	tab:SetScript("OnClick", onClick)
+	function tab:Say(words)
+		self.text:SetText(words)
+		self:SetSize(self.text:GetStringWidth() + 24, Widget.HEADER_HEIGHT)
+	end
+	function tab:Choose(on)
+		Style.Colour(self.text, on and "gold" or "text")
+		self.line:SetShown(on)
+	end
+	return tab
 end
 
 local function PartsPage()
 	local new = NewPage()
 	local rows = {}
 	for _, part in ipairs(Settings.PARTS) do
-		local row = Row(new, part.name, W.row)
+		local row = Row(new, part.name, ROW.height)
 		local light = Style.Texture(row, "HIGHLIGHT", "white", "hover")
 		light:SetAllPoints()
 		row:SetScript("OnClick", function()
 			Choose(part.key)
 			ShowPage("part")
 		end)
-		Add(new, row, Controls.Switch(row, function() return Settings.Get(part.key, "on") end, function(on)
+		Add(new, row, Widget.Switch:New(row, function(on)
 			Settings.Set(part.key, "on", on)
 			PaintAll()
-		end))
+		end), function() return Settings.Get(part.key, "on") end)
 		row.Refresh = function() Style.Colour(row.back, part.key == chosen and "chosen" or "surface") end
 		table.insert(new.controls, row)
 		table.insert(rows, row)
 	end
-	new:SetHeight(Lay(rows, 0, 2) - W.between)
+	new:SetHeight(Lay(rows, 0, 2) - ROW.between)
 	return new
 end
 
@@ -391,21 +422,21 @@ local function OptionsPage(part)
 			Settings.Set(part.key, key, value)
 			PaintAll()
 		end
-		local row = Row(new, option.name, option.kind == "slider" and W.slider or W.row)
+		local row = Row(new, option.name, option.kind == "slider" and ROW.slider or ROW.height)
 		if option.kind == "slider" then
-			Add(new, row, Controls.Slider(row, option, get, set))
+			Add(new, row, Widget.Slider:New(row, { low = option.low, high = option.high, step = option.step, unit = option.unit, wheel = true, onChange = set }), get)
 		elseif option.kind == "choice" then
-			Add(new, row, Controls.Choice(row, option.choices, get, set))
+			Add(new, row, Widget.Dropdown:New(row, { width = 160, side = "BOTTOMRIGHT", options = option.choices, onPick = set }), get)
 		else
-			Add(new, row, Controls.Switch(row, get, set))
+			Add(new, row, Widget.Switch:New(row, set), get)
 		end
 		table.insert(option.kind == "switch" and switches or wide, row)
 	end
 	local down = Lay(wide, 0, 1)
 	if #wide > 0 and #switches > 0 then
-		down = down + W.pad - W.between
+		down = down + ROW.pad - ROW.between
 	end
-	new:SetHeight(Lay(switches, down, 2) - W.between)
+	new:SetHeight(Lay(switches, down, 2) - ROW.between)
 	return new
 end
 
@@ -428,8 +459,8 @@ function ShowPage(name)
 	for key, tab in pairs(window.tabs) do
 		tab:Choose(key == name)
 	end
-	window.reset:Say(name == "part" and "Reset " .. Settings.Part(chosen).name:lower() or "Reset all")
-	local height = W.head + W.pad + pages[id]:GetHeight() + W.foot
+	window.reset:SetLabel(name == "part" and "Reset " .. Settings.Part(chosen).name:lower() or "Reset all")
+	local height = Widget.HEADER_HEIGHT + pages[id]:GetHeight() + Widget.ACTIONS_HEIGHT + 2 * (Widget.PAD + Widget.LINE)
 	window:SetHeight(height)
 	-- A small screen gets a smaller window rather than one that runs off it.
 	window:SetScale(math.min(1, (UIParent:GetHeight() - 48) / height))
@@ -443,77 +474,37 @@ local function Close(keep)
 	for _, mover in pairs(movers) do
 		Drop(mover)
 	end
-	window:Hide()
+	window:HideNow()
 	shade:Hide()
 	if keep then
-		UI.Tell("SETTINGS")
+		UI.SendMessage("SETTINGS")
 	else
 		Settings.Restore(before)
 	end
 end
 
 local function BuildWindow()
-	window = CreateFrame("Frame", UI.folder .. "Edit", UIParent)
-	window:Hide()
-	window:SetFrameStrata("DIALOG")
-	window:SetWidth(W.width)
-	window:SetPoint("CENTER")
-	window:SetClampedToScreen(true)
-	window:SetMovable(true)
-	window:EnableMouse(true)
-	table.insert(UISpecialFrames, window:GetName()) -- Escape closes it
+	window = Widget.Window:New(UIParent, { name = UI.name .. "Edit", title = "Edit HUD", width = WIDTH, height = Widget.WINDOW_HEIGHT })
+	window:SetFrameStrata("DIALOG") -- over the outlines
 	window:SetScript("OnHide", function() Close(true) end)
-	local function Corner(region)
-		region:SetScale(0.5) -- a corner of 8
-		return region
-	end
-	Corner(Style.Sliced(window, "BACKGROUND", "window", "container", -8))
-
-	local head = CreateFrame("Frame", nil, window)
-	head:SetHeight(W.head)
-	head:SetPoint("TOPLEFT")
-	head:SetPoint("TOPRIGHT")
-	head:EnableMouse(true)
-	head:SetScript("OnMouseDown", function() window:StartMoving() end)
-	head:SetScript("OnMouseUp", function() window:StopMovingOrSizing() end)
-	Corner(Style.Sliced(head, "BACKGROUND", "head", "surface", -7))
-	Corner(Style.Sliced(window, "OVERLAY", "windowEdge", "line"))
-	local title = Style.Text(head, "headline")
-	title:SetPoint("LEFT", W.pad, 0)
-	title:SetText("Edit HUD")
-
-	local close = CreateFrame("Button", nil, head)
-	close:SetSize(32, 32)
-	close:SetPoint("RIGHT", -W.pad, 0)
-	local cross = Style.Texture(close, "ARTWORK", "close", "text")
-	cross:SetSize(20, 20)
-	cross:SetPoint("CENTER")
-	Style.Sliced(close, "HIGHLIGHT", "small", "hover")
-	close:SetScript("OnClick", function() Close(true) end)
 
 	window.tabs = {}
-	local beside, x = close, -W.pad
+	local beside, x = window.close, -Widget.PAD
 	for _, key in ipairs({ "hud", "part", "parts" }) do
-		local tab = Controls.Tab(head, function() ShowPage(key) end)
+		local tab = NewTab(window.header, function() ShowPage(key) end)
 		tab:Say(key == "hud" and "Whole HUD" or key == "parts" and "Parts" or "")
 		tab:SetPoint("RIGHT", beside, "LEFT", x, 0)
 		window.tabs[key], beside, x = tab, tab, 0
 	end
 
-	local line = Style.Texture(window, "ARTWORK", "white", "line")
-	line:SetHeight(1)
-	line:SetPoint("BOTTOMLEFT", W.pad, 64)
-	line:SetPoint("BOTTOMRIGHT", -W.pad, 64)
-	local done = Controls.Button(window, "Done", true, function() Close(true) end)
-	done:SetPoint("BOTTOMRIGHT", -W.pad, W.pad)
-	local cancel = Controls.Button(window, "Cancel", false, function() Close(false) end)
-	cancel:SetPoint("RIGHT", done, "LEFT", -8, 0)
-	window.reset = Controls.Button(window, "Reset all", false, function()
+	local actions = window:AddActions()
+	actions:Add(Widget.Button:New(actions, { label = "Done", kind = "filled", onClick = function() Close(true) end }))
+	actions:Add(Widget.Button:New(actions, { label = "Cancel", onClick = function() Close(false) end }))
+	window.reset = actions:Add(Widget.Button:New(actions, { label = "Reset all", onClick = function()
 		Settings.Reset(page == "part" and chosen or nil)
 		ShowPage(page)
 		PaintAll()
-	end)
-	window.reset:SetPoint("BOTTOMLEFT", W.pad - 12, W.pad)
+	end }), "LEFT")
 end
 
 local function Build()
@@ -542,7 +533,7 @@ end
 
 local function Open()
 	if InCombatLockdown() then
-		UI.Print("You can edit the HUD once the fight is over.")
+		UI.Print(UI.title .. ": you can edit the HUD once the fight is over.")
 		return
 	end
 	if not window then
@@ -550,23 +541,23 @@ local function Open()
 	end
 	before = Settings.Snapshot()
 	UI.editing = true
-	UI.Tell("SETTINGS")
+	UI.SendMessage("SETTINGS")
 	shade:Show()
 	PaintAll()
 	ShowPage(page)
 	window:Show()
-	window:SetAlpha(0)
-	Anim.Fade(window, 1)
 end
 
 -- Nothing clickable can move in a fight. This event comes just before the game locks it.
-UI.On("PLAYER_REGEN_DISABLED", function() Close(true) end)
+UI.RegisterEvent("PLAYER_REGEN_DISABLED", function() Close(true) end)
 
-_G["SLASH_" .. UI.folder:upper() .. "1"] = "/hud"
-SlashCmdList[UI.folder:upper()] = function()
+function UI.ToggleEdit()
 	if UI.editing then
 		Close(true)
 	else
 		Open()
 	end
 end
+
+_G["SLASH_" .. UI.name:upper() .. "1"] = "/hud"
+SlashCmdList[UI.name:upper()] = UI.ToggleEdit

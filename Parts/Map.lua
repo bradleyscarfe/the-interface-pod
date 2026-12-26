@@ -163,9 +163,9 @@ UI.OnLogin(function()
 	end
 
 	for _, event in ipairs({ "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD" }) do
-		UI.On(event, Place)
+		UI.RegisterEvent(event, Place)
 	end
-	UI.On("UPDATE_PENDING_MAIL", Mail)
+	UI.RegisterEvent("UPDATE_PENDING_MAIL", Mail)
 	C_Timer.NewTicker(0.5, Tick)
 
 	-- The buttons come and go with the mouse.

@@ -1,5 +1,7 @@
--- Loads the addon in the stand-in for the game and uses all of it. Usage, from the repo's root: lua5.1 tools/test/run.lua
-local game = dofile("tools/test/game.lua")
+-- Loads The Pod and the addon in The Pod's stand-in for the game and uses all of it. Usage, from the repo's root:
+-- lua5.1 tools/test/run.lua (The Pod is in a folder the-pod beside this one, or where THE_POD says)
+local POD = os.getenv("THE_POD") or "../the-pod"
+local game = dofile(POD .. "/tools/test/game.lua")
 local checks = 0
 local function check(ok, what)
 	checks = checks + 1
@@ -14,8 +16,16 @@ game.units.player = { name = "Zanju", class = "ROGUE", player = true, level = 52
 for i = 1, 40 do
 	game.actions[i] = {}
 end
-local UI = game.load()
+-- Saved by the version that had the theme and the animations itself: The Pod goes on with them.
+TheInterfacePodDB = { version = 1, parts = { hud = { light = true, motion = false }, bars = { slot = 44 } } }
+game.load("ThePod", POD)
+local UI = game.load("TheInterfacePod", ".")
 local S = UI.Settings
+check(ThePod.GetTheme() == "light" and not ThePod.HasMotion() and UI.Settings.Get("bars", "slot") == 44, "what was chosen before is lost")
+check(UI.Look.Colour("surface")[1] > 0.9, "the HUD isn't light with The Pod's theme")
+TheInterfacePodDB.parts.bars, TheInterfacePodDB.parts.hud = nil, nil
+ThePod.SetTheme("dark")
+ThePod.SetMotion(true)
 game.login()
 local parts = UI.Parts.all
 local units = UI.Units.frames
@@ -214,18 +224,52 @@ local l2, b2, w2, h2 = game.rect(parts.target.holder)
 check(S.Get("target", "scale") == 150 and near(l2, l) and near(b2 + h2, b + h) and near(w2, w * 1.5), "a corner doesn't resize its part")
 
 -- Cancel puts everything back; Done keeps it, and only what is different is saved.
-local cancel = find("Button", function(o) return o.text and o.text._.words == "Cancel" and o.Say end)
+local cancel = find("Button", function(o) return o.label and o.label._ and o.label._.words == "Cancel" end)
 game.click(cancel)
 check(not UI.editing and not window:IsVisible() and S.Get("target", "scale") == 100 and next(TheInterfacePodDB.parts) == nil, "Cancel kept something")
 SlashCmdList.THEINTERFACEPOD()
 game.tick(0.5)
-S.Set("hud", "light", true)
-S.Set("hud", "motion", false)
 S.Set("hud", "glass", 0)
 S.Set("bars", "slot", 48)
 S.Set("menu", "show", "always")
 game.fight(true) -- a fight closes it and keeps the changes
 check(not UI.editing and not window:IsVisible() and TheInterfacePodDB.parts.bars.slot == 48, "a fight doesn't close move mode")
 game.fight(false)
+S.Reset()
+
+-- The pages in The Pod's options: every part and every option is there, and changes what the HUD reads.
+local pages = {}
+for _, page in ipairs(ThePod.GetAddon("TheInterfacePod").pages) do
+	UI.OpenOptions(page.key)
+	game.tick(0.5)
+	check(ThePodOptions:IsVisible(), "the options don't open on " .. page.key)
+	for _, setting in ipairs(page.settings) do
+		pages[setting.label] = (pages[setting.label] or 0) + 1
+		if setting.set then
+			local was = setting.get()
+			local value
+			if setting.type == "toggle" then
+				value = not was
+			elseif setting.type == "slider" then
+				value = was == setting.low and setting.high or setting.low
+			else
+				value = setting.values[1][1]
+			end
+			setting.set(value)
+			game.tick(0.05)
+			check(setting.get() == value, "not kept: " .. setting.label)
+			setting.set(was)
+		end
+	end
+end
+for _, part in ipairs(S.PARTS) do
+	check(pages[part.name] == 1, "not in the options: " .. part.name)
+end
+check(next(TheInterfacePodDB.parts) == nil, "something is saved that is as it came")
+UI.OpenOptions("hud")
+local edit = find("Button", function(o) return o:IsVisible() and o.label and o.label._ and o.label._.words == "Edit" end)
+game.click(edit)
+game.tick(0.5)
+check(UI.editing and not ThePodOptions:IsVisible() and TheInterfacePodEdit:IsVisible(), "the options don't lead to move mode")
 
 print("All good: " .. checks .. " checks, " .. #game.made .. " frames, pictures and texts")

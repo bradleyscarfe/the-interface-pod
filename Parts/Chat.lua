@@ -67,7 +67,7 @@ UI.OnLogin(function()
 	local panel = part:Panel()
 	local typing = false
 
-	tabFont = CreateFont(UI.folder .. "TabFont")
+	tabFont = CreateFont(UI.name .. "TabFont")
 	tabFont:SetFont(Look.font.label.file, Look.font.label.size, "")
 	tabFont:SetShadowOffset(1, -1)
 	tabFont:SetShadowColor(0, 0, 0, 1)

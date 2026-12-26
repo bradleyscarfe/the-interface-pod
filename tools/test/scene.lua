@@ -1,4 +1,7 @@
--- What there is to see in a preview: "fight" (you, a target, a party, casts), "rest" (nothing going on), or "edit" and
+-- What The Pod's preview.py draws of the HUD. From the repo's root:
+-- python3 ../the-pod/tools/test/preview.py tools/test/scene.lua out.png <fight|rest|edit|edit:part>
+-- SET="player.portrait=round hud.glass=100" and THEME=light in front change settings first.
+-- What there is to see: "fight" (you, a target, a party, casts), "rest" (nothing going on), or "edit" and
 -- "edit:<part>" (move mode, on a part's page).
 return function(game, scene)
 	local units = game.units
@@ -10,7 +13,9 @@ return function(game, scene)
 		end
 	end
 	game.rested, game.mail = 260, true
-	local UI = game.load()
+	ThePodDB = { theme = os.getenv("THEME") }
+	game.load("ThePod", os.getenv("THE_POD") or "../the-pod")
+	local UI = game.load("TheInterfacePod", ".")
 	game.login()
 	if scene ~= "rest" then
 		units.target = { name = "Burning Blade Cultist", level = 58, enemy = true, health = 620, max = 1000, power = 980, powerMax = 1000, rank = "elite", mark = 8,
@@ -41,14 +46,14 @@ return function(game, scene)
 	end
 	for i, words in ipairs({ "[Guild] Morrag: anyone for a dungeon tonight?", "[Guild] Elsin: I can heal after eight", "[2. Trade] Looking for an enchanter, mats ready", "[Guild] Tivvy: count me in" }) do
 		local line = ChatFrame1:CreateFontString()
-		line:SetFont("Interface\\AddOns\\TheInterfacePod\\Media\\Fonts\\Roboto-Regular.ttf", 14, "OUTLINE")
+		line:SetFont("Interface\\AddOns\\ThePod\\Media\\Fonts\\Roboto-Regular.ttf", 14, "OUTLINE")
 		line:SetText(words)
 		line:SetJustifyH("LEFT")
 		line:SetPoint("BOTTOMLEFT", 0, (4 - i) * 18)
 	end
 	ChatFrame1:AddMessage("")
 	game.tick(1)
-	for change in (os.getenv("SET") or ""):gmatch("%S+") do -- such as SET="player.portrait=round hud.light=true"
+	for change in (os.getenv("SET") or ""):gmatch("%S+") do -- such as SET="player.portrait=round"
 		local part, key, value = change:match("(%w+)%.(%w+)=(%w+)")
 		value = tonumber(value) or value == "true" or value ~= "false" and value or false
 		game.fighting = false

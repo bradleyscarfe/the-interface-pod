@@ -261,10 +261,10 @@ UI.OnLogin(function()
 			Slots(part)
 		end
 	end
-	UI.On("ACTIONBAR_SLOT_CHANGED", AllSlots)
-	UI.On("ACTIONBAR_PAGE_CHANGED", AllSlots)
-	UI.On("UPDATE_BONUS_ACTIONBAR", AllSlots)
-	UI.On("SPELL_UPDATE_COOLDOWN", function()
+	UI.RegisterEvent("ACTIONBAR_SLOT_CHANGED", AllSlots)
+	UI.RegisterEvent("ACTIONBAR_PAGE_CHANGED", AllSlots)
+	UI.RegisterEvent("UPDATE_BONUS_ACTIONBAR", AllSlots)
+	UI.RegisterEvent("SPELL_UPDATE_COOLDOWN", function()
 		for button in pairs(skinned) do
 			if button.action and button:IsVisible() and C_ActionBar.HasAction(button.action) then
 				local info = C_ActionBar.GetActionCooldown(button.action)

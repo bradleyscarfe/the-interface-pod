@@ -217,7 +217,7 @@ end
 UI.OnLogin(function()
 	CastPart("cast", "player", "Your spell")
 	local target = CastPart("targetcast", "target", "Target's spell")
-	UI.On("PLAYER_TARGET_CHANGED", function()
+	UI.RegisterEvent("PLAYER_TARGET_CHANGED", function()
 		if target:IsOn() and not UI.editing then
 			target.cast:SetUnit("target")
 		end

@@ -1,13 +1,14 @@
 --[[
 Look: every colour, size, font and picture the HUD is drawn with, and nothing else. The design is made in Brad's
-Designer project; this file is where its values go, so no other file holds a colour or a measurement of the style.
+Designer project; this file is where its values go, so no other file holds a colour or a measurement of the style. What
+all of the addons share, the colours of panels and texts and the fonts, comes from The Pod.
 The values are from its HUD page "Top left" of 25 December 2026. Brad chose the see-through panels there; everything
 else on it is still a draft.
 ]]
 
 local _, UI = ...
 
-local MEDIA = "Interface\\AddOns\\" .. UI.folder .. "\\Media\\"
+local MEDIA = "Interface\\AddOns\\" .. UI.name .. "\\Media\\"
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 
 local function hex(code, alpha)
@@ -19,27 +20,29 @@ UI.Look = Look
 
 -- White pictures, coloured in code; tools/make_media.py draws them.
 Look.picture = { bar = WHITE, white = WHITE, square = WHITE, round = MEDIA .. "Round" }
-for _, name in ipairs({ "Panel", "Edge", "Ring", "Outline", "SlotOn", "Small", "Pill", "Left", "Right", "Window", "WindowEdge", "Head", "Dash", "Close", "Down", "Leader", "Elite", "Boss", "Fight", "Resting", "Mail" }) do
+for _, name in ipairs({ "Panel", "Edge", "Ring", "Outline", "SlotOn", "Small", "Pill", "Dash", "Leader", "Elite", "Boss", "Fight", "Resting", "Mail" }) do
 	Look.picture[name:sub(1, 1):lower() .. name:sub(2)] = MEDIA .. name
 end
 Look.slice = { size = 16, scale = 0.375 } -- a panel picture's fixed corner in pixels, and the scale it is drawn at: a corner of 6
 
-local ROBOTO, MEDIUM, MONO, SERIF, SERIF_LIGHT = MEDIA .. "Fonts\\Roboto-Regular.ttf", MEDIA .. "Fonts\\Roboto-Medium.ttf", MEDIA .. "Fonts\\RobotoMono-Medium.ttf", MEDIA .. "Fonts\\RobotoSerif-Medium.ttf", MEDIA .. "Fonts\\RobotoSerif-Regular.ttf"
+local FONTS = "Interface\\AddOns\\ThePod\\Media\\Fonts\\"
+local ROBOTO, MEDIUM, MONO = FONTS .. "Roboto-Regular.ttf", FONTS .. "Roboto-Medium.ttf", FONTS .. "RobotoMono-Medium.ttf"
 Look.font = {
 	label = { file = MEDIUM, size = 14 }, body = { file = ROBOTO, size = 14 }, small = { file = ROBOTO, size = 12 },
-	number = { file = MONO, size = 11 }, big = { file = MONO, size = 16 }, title = { file = SERIF, size = 16 }, headline = { file = SERIF_LIGHT, size = 24 },
+	number = { file = MONO, size = 11 }, big = { file = MONO, size = 16 },
 }
 
-local themes = {
-	dark = {
-		surface = hex("0f1b28"), container = hex("172a3d"), control = hex("2a3f55"), chosen = hex("2b4a64"),
-		text = hex("e4e8ed"), quiet = hex("a9b2bd"), line = hex("6f6a5b"), gold = hex("d6b380"), onGold = hex("14212e"), edge = hex("e4e8ed", 0.12),
-	},
-	light = {
-		surface = hex("fafcfd"), container = hex("ebf0f4"), control = hex("d7e0e8"), chosen = hex("cbdeed"),
-		text = hex("14212e"), quiet = hex("44525f"), line = hex("b3a88e"), gold = hex("775620"), onGold = hex("ffffff"), edge = hex("14212e", 0.12),
-	},
-}
+-- What The Pod's colours are called here. The player picks the dark or the light ones in its options.
+local ROLES = { surface = "surface", container = "surfaceContainer", control = "surfaceContainerHighest", chosen = "secondaryContainer", text = "onSurface",
+	quiet = "onSurfaceVariant", line = "outlineVariant", gold = "primary", onGold = "onPrimary" }
+local themes = {}
+for name, colours in pairs(ThePod.Config.themes) do
+	local theme = { edge = hex(colours.onSurface, 0.12) }
+	for mine, role in pairs(ROLES) do
+		theme[mine] = hex(colours[role])
+	end
+	themes[name] = theme
+end
 -- The same in both: what is on a bar or straight on the game.
 local shared = {
 	lit = hex("ffffff"), litQuiet = hex("dfe4ea"),
@@ -74,11 +77,10 @@ Look.pin = 28 -- the round buttons on the map
 Look.snap = 8 -- the grid that parts settle on in move mode, and how near an edge must be to another to settle on that
 Look.chatQuiet = 30 -- seconds without new words before the chat's background fades
 
--- The "Edit HUD" window.
-Look.window = { width = 624, head = 64, foot = 80, pad = 16, row = 48, slider = 60, between = 2 }
+Look.row = { pad = 16, height = 48, slider = 60, between = 2 } -- the lines in the "Edit HUD" window
 
 function Look.Colour(name)
-	return themes[UI.Settings.Get("hud", "light") and "light" or "dark"][name] or shared[name]
+	return themes[ThePod.GetTheme()][name] or shared[name]
 end
 
 function Look.Set(region, name, alpha)

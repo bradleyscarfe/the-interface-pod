@@ -220,7 +220,7 @@ function Unit:Combo()
 	self.pips:SetAlpha(on and 1 or 0)
 	local points = GetComboPoints("player", "target")
 	for i = 1, COMBO_MAX do
-		self.pips[i]:SetValue(points, Settings.Get("hud", "motion") and Enum.StatusBarInterpolation.ExponentialEaseOut or Enum.StatusBarInterpolation.Immediate)
+		self.pips[i]:SetValue(points, ThePod.HasMotion() and Enum.StatusBarInterpolation.ExponentialEaseOut or Enum.StatusBarInterpolation.Immediate)
 	end
 end
 
@@ -355,7 +355,7 @@ end
 
 local function New(part, unit, sample)
 	local key, holder = part.key, part.holder
-	local frame = Mixin(CreateFrame("Button", UI.folder .. "_" .. unit .. "Frame", holder, "SecureUnitButtonTemplate"), Unit)
+	local frame = Mixin(CreateFrame("Button", UI.name .. "_" .. unit .. "Frame", holder, "SecureUnitButtonTemplate"), Unit)
 	frame.part, frame.key, frame.unit, frame.sample = part, key, unit, sample
 	frame:SetAttribute("unit", unit)
 	frame:SetAttribute("*type1", "target")
@@ -426,7 +426,7 @@ local function New(part, unit, sample)
 			local pip = Style.Bar(frame.pips)
 			pip:SetMinMaxValues(i - 1, i)
 			pip:Colour("gold")
-			UI.Listen("SETTINGS", function() pip:Colour("gold") end)
+			UI.RegisterMessage("SETTINGS", function() pip:Colour("gold") end)
 			frame.pips[i] = pip
 		end
 	end
@@ -527,10 +527,10 @@ UI.OnLogin(function()
 			there = now
 		end
 	end
-	UI.On("PLAYER_TARGET_CHANGED", Again(target))
-	UI.On("PLAYER_FOCUS_CHANGED", Again(focus))
-	UI.On("UNIT_PET", Again(pet))
-	UI.On("GROUP_ROSTER_UPDATE", function()
+	UI.RegisterEvent("PLAYER_TARGET_CHANGED", Again(target))
+	UI.RegisterEvent("PLAYER_FOCUS_CHANGED", Again(focus))
+	UI.RegisterEvent("UNIT_PET", Again(pet))
+	UI.RegisterEvent("GROUP_ROSTER_UPDATE", function()
 		for _, member in ipairs(party.members) do
 			member:Refresh(true)
 		end
@@ -545,17 +545,17 @@ UI.OnLogin(function()
 		end
 	end
 	for _, event in ipairs({ "RAID_TARGET_UPDATE", "PARTY_LEADER_CHANGED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_UPDATE_RESTING" }) do
-		UI.On(event, All("Names"))
+		UI.RegisterEvent(event, All("Names"))
 	end
-	UI.On("PLAYER_TARGET_CHANGED", All("Chosen"))
-	UI.On("PLAYER_FOCUS_CHANGED", function()
+	UI.RegisterEvent("PLAYER_TARGET_CHANGED", All("Chosen"))
+	UI.RegisterEvent("PLAYER_FOCUS_CHANGED", function()
 		if focus.frame.strip.unit then
 			focus.frame.strip:SetUnit("focus")
 		end
 	end)
 	local player = Units.frames.player
 	for _, event in ipairs({ "PLAYER_TARGET_CHANGED", "UNIT_POWER_FREQUENT", "COMBO_TARGET_CHANGED", "UNIT_DISPLAYPOWER" }) do
-		UI.On(event, function() player:Combo() end)
+		UI.RegisterEvent(event, function() player:Combo() end)
 	end
 	-- The game sends no events for a target's target, so it is asked.
 	C_Timer.NewTicker(0.25, function()

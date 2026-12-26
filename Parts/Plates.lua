@@ -220,25 +220,25 @@ UI.OnLogin(function()
 			end
 		end
 	end
-	UI.On("NAME_PLATE_UNIT_ADDED", function(_, unit)
+	UI.RegisterEvent("NAME_PLATE_UNIT_ADDED", function(_, unit)
 		if part:IsOn() then
 			Added(unit)
 		end
 	end)
-	UI.On("NAME_PLATE_UNIT_REMOVED", function(_, unit) Removed(unit) end)
-	UI.On("PLAYER_TARGET_CHANGED", function()
+	UI.RegisterEvent("NAME_PLATE_UNIT_REMOVED", function(_, unit) Removed(unit) end)
+	UI.RegisterEvent("PLAYER_TARGET_CHANGED", function()
 		for _, plate in pairs(shown) do
 			plate:Target()
 		end
 	end)
-	UI.On("RAID_TARGET_UPDATE", function()
+	UI.RegisterEvent("RAID_TARGET_UPDATE", function()
 		for _, plate in pairs(shown) do
 			if not plate.isFriend then
 				plate:Names()
 			end
 		end
 	end)
-	UI.On("UI_SCALE_CHANGED", function()
+	UI.RegisterEvent("UI_SCALE_CHANGED", function()
 		for _, plate in pairs(plates) do
 			plate:SetScale(UIParent:GetEffectiveScale())
 		end

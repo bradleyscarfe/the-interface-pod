@@ -25,7 +25,7 @@ local fighting, target, dragging = false, false, false
 
 function Parts.New(key)
 	local part = setmetatable({ key = key, fades = {} }, Part)
-	part.holder = CreateFrame("Frame", UI.folder .. "_" .. key, UIParent)
+	part.holder = CreateFrame("Frame", UI.name .. "_" .. key, UIParent)
 	part.holder:SetFrameStrata("LOW")
 	part.holder:SetSize(1, 1)
 	Parts.all[key] = part
@@ -108,7 +108,7 @@ function Parts.Apply(key)
 	end)
 end
 
-UI.Listen("SETTINGS", function(key)
+UI.RegisterMessage("SETTINGS", function(_, key)
 	if key and key ~= "hud" then
 		if Parts.all[key] then
 			Parts.Apply(key)
@@ -127,15 +127,15 @@ local function RefreshAll()
 end
 Parts.RefreshAll = RefreshAll
 
-UI.On("PLAYER_REGEN_DISABLED", function() fighting = true; RefreshAll() end)
-UI.On("PLAYER_REGEN_ENABLED", function() fighting = false; RefreshAll() end)
-UI.On("PLAYER_TARGET_CHANGED", function() target = UnitExists("target"); RefreshAll() end)
-UI.On("PLAYER_ENTERING_WORLD", function()
+UI.RegisterEvent("PLAYER_REGEN_DISABLED", function() fighting = true; RefreshAll() end)
+UI.RegisterEvent("PLAYER_REGEN_ENABLED", function() fighting = false; RefreshAll() end)
+UI.RegisterEvent("PLAYER_TARGET_CHANGED", function() target = UnitExists("target"); RefreshAll() end)
+UI.RegisterEvent("PLAYER_ENTERING_WORLD", function()
 	fighting, target = UnitAffectingCombat("player") and true or false, UnitExists("target")
 	RefreshAll()
 end)
-UI.On("ACTIONBAR_SHOWGRID", function() dragging = true; RefreshAll() end)
-UI.On("ACTIONBAR_HIDEGRID", function() dragging = false; RefreshAll() end)
+UI.RegisterEvent("ACTIONBAR_SHOWGRID", function() dragging = true; RefreshAll() end)
+UI.RegisterEvent("ACTIONBAR_HIDEGRID", function() dragging = false; RefreshAll() end)
 
 -- Watches the mouse for the parts that hide: a hidden part can't be sent "the mouse is here", so its place is asked.
 local watch, since = CreateFrame("Frame"), 0

@@ -126,7 +126,7 @@ end
 function Auras.Attach(part)
 	local row = Auras.New(part.frame, "target", { { key = "debuffs", filter = "HARMFUL", max = 18 }, { key = "mine", filter = "HARMFUL|PLAYER", max = 18 }, { key = "buffs", filter = "HELPFUL", max = 18 } },
 		{ base = 24, time = true })
-	UI.On("PLAYER_TARGET_CHANGED", function() row:Again() end)
+	UI.RegisterEvent("PLAYER_TARGET_CHANGED", function() row:Again() end)
 	local update = part.Update
 	function part:Update()
 		update(self)
@@ -143,7 +143,7 @@ end
 -- A party member's debuffs: beside the frame, one line.
 function Auras.AttachMember(member)
 	local row = Auras.New(member, member.unit, { { key = "debuffs", filter = "HARMFUL|RAID", max = 3 } }, { base = 24, gap = Look.gap })
-	UI.On("GROUP_ROSTER_UPDATE", function() row:Again() end)
+	UI.RegisterEvent("GROUP_ROSTER_UPDATE", function() row:Again() end)
 	local layout = member.Layout
 	function member:Layout()
 		local width, height = layout(self)

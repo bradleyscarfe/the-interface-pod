@@ -1,6 +1,6 @@
 --[[
 Settings: what the player can change, with what it is before they do. One table for each part of the HUD; the
-"Edit HUD" window is built from it, so a new option needs a line here and the code that reads it, nothing else.
+"Edit HUD" window and the pages in The Pod's options (Options.lua) are built from it, so a new option needs a line here and the code that reads it, nothing else.
 
 	UI.Settings.Get("player", "health")        UI.Settings.Set("player", "health", 24)   -- tells everyone "SETTINGS", part, key
 
@@ -22,10 +22,11 @@ local function number(default) return choice("number", "Health number", default,
 local function portrait(default) return choice("portrait", "Portrait", default, { "none", "None" }, { "square", "Square" }, { "round", "Round" }) end
 local PANEL = switch("panel", "Background", true)
 
+-- How large a part is, for those that can be moved.
+Settings.SIZE = slider("scale", "Size", 100, 50, 200, 5, "%")
+
 Settings.WHOLE = { key = "hud", name = "Whole HUD", options = {
-	choice("light", "Theme", false, { false, "Dark" }, { true, "Light" }),
 	slider("glass", "Panel strength", 72, 0, 100, 4, "%"),
-	switch("motion", "Animations", true),
 	switch("chatFade", "Fade chat when quiet", true),
 } }
 
@@ -95,6 +96,9 @@ function Settings.Load()
 	TheInterfacePodDB.version = 1
 	TheInterfacePodDB.parts = type(TheInterfacePodDB.parts) == "table" and TheInterfacePodDB.parts or {}
 	saved = TheInterfacePodDB.parts
+	-- These two are The Pod's now, for all of the addons. What was chosen here goes on there.
+	local hud = saved.hud or {}
+	ThePod.AdoptSettings({ theme = hud.light and "light" or nil, motion = hud.motion })
 end
 
 function Settings.Get(part, key)
@@ -123,7 +127,7 @@ end
 function Settings.Set(part, key, value)
 	if Settings.Get(part, key) ~= value then
 		Store(part, key, value)
-		UI.Tell("SETTINGS", part, key)
+		UI.SendMessage("SETTINGS", part, key)
 	end
 end
 
@@ -131,7 +135,7 @@ function Settings.Place(part, point, x, y)
 	Store(part, "point", point)
 	Store(part, "x", x)
 	Store(part, "y", y)
-	UI.Tell("SETTINGS", part, "point")
+	UI.SendMessage("SETTINGS", part, "point")
 end
 
 -- Everything back to how it came, for one part or for all.
@@ -141,7 +145,7 @@ function Settings.Reset(part)
 	else
 		wipe(saved)
 	end
-	UI.Tell("SETTINGS", part)
+	UI.SendMessage("SETTINGS", part)
 end
 
 -- A copy to come back to: move mode takes one when it opens, and Cancel puts it back.
@@ -154,5 +158,5 @@ function Settings.Restore(copy)
 	for key, values in pairs(copy) do
 		saved[key] = CopyTable(values)
 	end
-	UI.Tell("SETTINGS")
+	UI.SendMessage("SETTINGS")
 end

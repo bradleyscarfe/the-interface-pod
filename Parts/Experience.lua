@@ -82,16 +82,16 @@ UI.OnLogin(function()
 	end
 
 	local function Again() Refresh() end
-	UI.On("PLAYER_XP_UPDATE", function(_, unit)
+	UI.RegisterEvent("PLAYER_XP_UPDATE", function(_, unit)
 		if unit == "player" then
 			Refresh()
 		end
 	end)
-	UI.On("UPDATE_EXHAUSTION", function() Refresh() end)
-	UI.On("PLAYER_LEVEL_UP", function()
+	UI.RegisterEvent("UPDATE_EXHAUSTION", function() Refresh() end)
+	UI.RegisterEvent("PLAYER_LEVEL_UP", function()
 		last = nil
 		C_Timer.After(0.2, Again)
 	end)
-	UI.On("UPDATE_FACTION", Again)
+	UI.RegisterEvent("UPDATE_FACTION", Again)
 	Parts.PutAway(StatusTrackingBarManager)
 end)

@@ -91,10 +91,10 @@ end
 local saved = {}
 
 function Settings.Load()
-	TheUIOneDB = type(TheUIOneDB) == "table" and TheUIOneDB or {}
-	TheUIOneDB.version = 1
-	TheUIOneDB.parts = type(TheUIOneDB.parts) == "table" and TheUIOneDB.parts or {}
-	saved = TheUIOneDB.parts
+	TheInterfaceOneDB = type(TheInterfaceOneDB) == "table" and TheInterfaceOneDB or {}
+	TheInterfaceOneDB.version = 1
+	TheInterfaceOneDB.parts = type(TheInterfaceOneDB.parts) == "table" and TheInterfaceOneDB.parts or {}
+	saved = TheInterfaceOneDB.parts
 end
 
 function Settings.Get(part, key)

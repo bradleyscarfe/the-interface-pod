@@ -41,7 +41,7 @@ return function(game, scene)
 	end
 	for i, words in ipairs({ "[Guild] Morrag: anyone for a dungeon tonight?", "[Guild] Elsin: I can heal after eight", "[2. Trade] Looking for an enchanter, mats ready", "[Guild] Tivvy: count me in" }) do
 		local line = ChatFrame1:CreateFontString()
-		line:SetFont("Interface\\AddOns\\TheUIOne\\Media\\Fonts\\Roboto-Regular.ttf", 14, "OUTLINE")
+		line:SetFont("Interface\\AddOns\\TheInterfaceOne\\Media\\Fonts\\Roboto-Regular.ttf", 14, "OUTLINE")
 		line:SetText(words)
 		line:SetJustifyH("LEFT")
 		line:SetPoint("BOTTOMLEFT", 0, (4 - i) * 18)
@@ -56,7 +56,7 @@ return function(game, scene)
 	end
 	if scene:find("^edit") then
 		game.fight(false)
-		SlashCmdList.THEUIONE()
+		SlashCmdList.THEINTERFACEONE()
 		local key = scene:match(":(%w+)")
 		for _, o in ipairs(key and game.made or {}) do
 			if o.key == key and o.handles then

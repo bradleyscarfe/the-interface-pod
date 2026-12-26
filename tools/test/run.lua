@@ -90,7 +90,7 @@ for _, secret in ipairs({ false, true }) do
 	MainActionBar.actionButtons[4].cooldown._.scripts.OnCooldownDone(MainActionBar.actionButtons[4].cooldown)
 	ActionButton_UpdateRangeIndicator(MainActionBar.actionButtons[1], true, false)
 	game.tick(0.5)
-	SlashCmdList.THEUIONE()
+	SlashCmdList.THEINTERFACEONE()
 	check(not UI.editing and game.said, "move mode opened in a fight")
 	game.fight(false)
 	check(near((select(3, game.rect(units.player))), 320), "a change made in a fight was lost")
@@ -144,8 +144,8 @@ game.tick(1)
 check(parts.chat.panel:GetAlpha() == 1, "the chat's background doesn't come back")
 
 -- Move mode. Every option is set to each of its ends in the window's own controls.
-SlashCmdList.THEUIONE()
-local window = TheUIOneEdit
+SlashCmdList.THEINTERFACEONE()
+local window = TheInterfaceOneEdit
 check(UI.editing and window:IsVisible(), "move mode doesn't open")
 game.tick(1)
 local function find(kind, test)
@@ -216,8 +216,8 @@ check(S.Get("target", "scale") == 150 and near(l2, l) and near(b2 + h2, b + h) a
 -- Cancel puts everything back; Done keeps it, and only what is different is saved.
 local cancel = find("Button", function(o) return o.text and o.text._.words == "Cancel" and o.Say end)
 game.click(cancel)
-check(not UI.editing and not window:IsVisible() and S.Get("target", "scale") == 100 and next(TheUIOneDB.parts) == nil, "Cancel kept something")
-SlashCmdList.THEUIONE()
+check(not UI.editing and not window:IsVisible() and S.Get("target", "scale") == 100 and next(TheInterfaceOneDB.parts) == nil, "Cancel kept something")
+SlashCmdList.THEINTERFACEONE()
 game.tick(0.5)
 S.Set("hud", "light", true)
 S.Set("hud", "motion", false)
@@ -225,7 +225,7 @@ S.Set("hud", "glass", 0)
 S.Set("bars", "slot", 48)
 S.Set("menu", "show", "always")
 game.fight(true) -- a fight closes it and keeps the changes
-check(not UI.editing and not window:IsVisible() and TheUIOneDB.parts.bars.slot == 48, "a fight doesn't close move mode")
+check(not UI.editing and not window:IsVisible() and TheInterfaceOneDB.parts.bars.slot == 48, "a fight doesn't close move mode")
 game.fight(false)
 
 print("All good: " .. checks .. " checks, " .. #game.made .. " frames, pictures and texts")

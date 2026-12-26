@@ -709,7 +709,7 @@ end
 
 function game.load()
 	game.toc, game.files = {}, {}
-	for line in assert(io.open("TheInterfaceOne.toc")):lines() do
+	for line in assert(io.open("TheInterfacePod.toc")):lines() do
 		local field, value = line:match("^## (%w+): (.*)")
 		if field then
 			game.toc[field] = value
@@ -720,7 +720,7 @@ function game.load()
 	game.build()
 	local UI = {}
 	for _, file in ipairs(game.files) do
-		assert(loadfile(file))("TheInterfaceOne", UI)
+		assert(loadfile(file))("TheInterfacePod", UI)
 	end
 	game.UI = UI
 	return UI

@@ -1,4 +1,4 @@
-# The Interface One
+# The Interface Pod
 
 A clean, minimal replacement for the HUD in **World of Warcraft: Forever**: thin bars on see-through panels, soft fades, and nothing on the screen that you don't need. It only covers the HUD. Bags, quests and other windows stay as they are.
 
@@ -35,9 +35,9 @@ There are no options for fonts, borders or colours. That is on purpose.
 ## Install
 
 1. Download this repository with **Code > Download ZIP** and unzip it.
-2. Rename the folder to exactly `TheInterfaceOne`.
+2. Rename the folder to exactly `TheInterfacePod`.
 3. Move it to `World of Warcraft\_forever_\Interface\AddOns\`.
-4. Restart the game, and check that The Interface One is ticked in the AddOns list.
+4. Restart the game, and check that The Interface Pod is ticked in the AddOns list.
 
 Turn off other addons that replace the same parts of the HUD, or the two will get in each other's way.
 

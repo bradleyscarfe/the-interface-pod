@@ -59,7 +59,7 @@ end
 -- One window's words ---------------------------------------------------------------------------------------------------
 
 local View = {}
-local awake = false -- whether the panel is behind the words
+local awake = false -- whether the panel is there behind the words, and not on its way in or out
 
 function View:Row(i)
 	local row = self.rows[i]
@@ -214,6 +214,10 @@ local function DressField(box)
 	hooksecurefunc(box, "UpdateHeader", Channel)
 end
 
+local function FadeChat(frame, to, done)
+	Anim.Fade(frame, to, Look.motion[to == 1 and "chatShow" or "chatHide"], done, true)
+end
+
 UI.OnLogin(function()
 	local part = Parts.New("chat")
 	local holder, chat, dock = part.holder, ChatFrame1, GENERAL_CHAT_DOCK
@@ -362,7 +366,7 @@ UI.OnLogin(function()
 		return function()
 			typing = on
 			quietAt = GetTime() + Look.chatQuiet
-			Anim.Fade(field, on and 1 or 0)
+			FadeChat(field, on and 1 or 0)
 		end
 	end
 	for i = 1, Constants.ChatFrameConstants.MaxChatWindows do
@@ -417,6 +421,15 @@ UI.OnLogin(function()
 		Tabs()
 	end
 
+	-- The words lose their outline once the panel is whole, and have it back before it fades: black on black, nobody sees it.
+	local function Awake(on)
+		awake = on
+		for _, view in pairs(views) do
+			for _, row in ipairs(view.rows) do
+				view:Dress(row)
+			end
+		end
+	end
 	local shown
 	C_Timer.NewTicker(0.1, function()
 		local over = holder:IsMouseOver()
@@ -426,14 +439,11 @@ UI.OnLogin(function()
 		local now = UI.editing or GetTime() < quietAt or not Settings.Get("hud", "chatFade")
 		if now ~= shown then
 			shown = now
-			awake = now and part:Get("panel")
-			Anim.Fade(panel, now and 1 or 0)
-			Anim.Fade(top, now and 1 or 0)
-			for _, view in pairs(views) do
-				for _, row in ipairs(view.rows) do
-					view:Dress(row)
-				end
+			if not now then
+				Awake(false)
 			end
+			FadeChat(panel, now and 1 or 0, now and function() Awake(part:Get("panel")) end)
+			FadeChat(top, now and 1 or 0)
 		end
 	end)
 end)

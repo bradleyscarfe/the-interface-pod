@@ -20,7 +20,7 @@ local function slider(key, name, default, low, high, step, unit) return { key = 
 local function choice(key, name, default, ...) return { key = key, name = name, kind = "choice", default = default, choices = { ... } } end
 local function show(default) return choice("show", "Show", default, { ALWAYS, "Always" }, { FIGHT, "Fight or target" }, { HOVER, "On hover" }) end
 local function number(default) return choice("number", "Health number", default, { "none", "None" }, { "value", "Value" }, { "both", "Value and total" }, { "percent", "Percentage" }) end
-local function numbers() return choice("numbers", "Health and power numbers", "hover", { "hover", "On hover" }, { "always", "Always" }, { "never", "Never" }) end
+local function numbers(name) return choice("numbers", name or "Health and power numbers", "hover", { "hover", "On hover" }, { "always", "Always" }, { "never", "Never" }) end
 local PANEL = switch("panel", "Background", true)
 local function slots(when, size, perRow)
 	return { show(when), slider("slot", "Slot size", size, 24, 64, 2), slider("gap", "Gap", 4, 0, 16), slider("perRow", "Slots in a row", perRow, 1, 12), switch("keys", "Keys", true),
@@ -31,7 +31,6 @@ end
 Settings.SIZE = slider("scale", "Size", 100, 50, 200, 5, "%")
 
 Settings.WHOLE = { key = "hud", name = "Whole HUD", options = {
-	slider("glass", "Panel strength", 72, 0, 100, 4, "%"),
 	switch("chatFade", "Fade chat when quiet", true),
 } }
 
@@ -43,13 +42,15 @@ Settings.PARTS = {
 		show(ALWAYS), slider("width", "Width", 288, 220, 480, 4), slider("health", "Health height", 32, 20, 60, 2), slider("power", "Power height", 12, 0, 24, 2),
 		numbers(), switch("portrait", "Portrait", true), switch("name", "Name", true), switch("level", "Level", true), switch("cast", "Cast bar", true), switch("dragon", "Dragon for elites", true),
 		switch("debuffs", "Debuffs", true), switch("mine", "Only my debuffs", false), switch("buffs", "Buffs", true), slider("icon", "Buff size", 32, 16, 48, 2) } },
-	{ key = "targettarget", name = "Target's target", on = true, point = "TOPLEFT", x = 600, y = -24, options = {
-		show(ALWAYS), slider("width", "Width", 160, 100, 320, 4), slider("health", "Health height", 8, 4, 40, 2), number("percent"), switch("classColour", "Class colour", true), PANEL } },
+	{ key = "targettarget", name = "Target's target", on = true, pixels = true, point = "BOTTOM", x = 368, y = 250, options = {
+		show(ALWAYS), slider("width", "Width", 180, 140, 320, 4), slider("health", "Health height", 14, 10, 40, 2), slider("power", "Power height", 6, 0, 16, 2),
+		numbers("Health number"), switch("portrait", "Portrait", true), switch("name", "Name", true) } },
 	{ key = "focus", name = "Focus", on = true, point = "TOPLEFT", x = 600, y = -76, options = {
 		show(ALWAYS), slider("width", "Width", 160, 100, 480, 4), slider("health", "Health height", 8, 4, 40, 2), number("percent"),
 		switch("cast", "Cast bar", true), switch("classColour", "Class colour", true), PANEL } },
-	{ key = "pet", name = "Pet", on = true, point = "TOPLEFT", x = 24, y = -306, options = {
-		show(FIGHT), slider("width", "Width", 280, 100, 480, 4), slider("health", "Health height", 8, 4, 40, 2), slider("power", "Power height", 0, 0, 32, 2), number("percent"), PANEL } },
+	{ key = "pet", name = "Pet", on = true, pixels = true, point = "BOTTOM", x = -368, y = 250, options = {
+		show(FIGHT), slider("width", "Width", 180, 140, 320, 4), slider("health", "Health height", 14, 10, 40, 2), slider("power", "Power height", 6, 0, 16, 2),
+		numbers("Health number"), switch("portrait", "Portrait", true), switch("name", "Name", true), switch("level", "Level", true), switch("mood", "Mood", true) } },
 	{ key = "party", name = "Party", on = true, point = "TOPLEFT", x = 24, y = -362, options = {
 		show(ALWAYS), slider("width", "Width", 200, 100, 360, 4), slider("health", "Health height", 8, 4, 48, 2), slider("power", "Power height", 4, 0, 24, 2), number("percent"),
 		switch("classColour", "Class colour", true), switch("debuffs", "Debuffs", true), slider("icon", "Debuff size", 24, 16, 40, 2), PANEL } },
@@ -65,7 +66,7 @@ Settings.PARTS = {
 	{ key = "sideright", name = "Action bars 5 and 6", on = false, pixels = true, point = "RIGHT", x = -24, y = 0, options = slots(HOVER, 36, 1) },
 	{ key = "sideleft", name = "Action bars 7 and 8", on = false, pixels = true, point = "LEFT", x = 24, y = 0, options = slots(HOVER, 36, 1) },
 	{ key = "plates", name = "Nameplates", on = true, fixed = true, options = {
-		slider("width", "Width", 160, 100, 280, 4), slider("height", "Health height", 12, 8, 28, 2), slider("others", "Strength when not your target", 60, 20, 100, 5, "%"), switch("level", "Level", true),
+		slider("width", "Width", 160, 100, 280, 4), slider("height", "Health height", 12, 8, 28, 2), switch("level", "Level", true),
 		switch("cast", "Cast bars", true), switch("debuffs", "My debuffs", true), switch("control", "Crowd control", true), slider("icon", "Debuff size", 24, 16, 40, 2),
 		switch("quest", "Quest progress", true), switch("threat", "Threat colours in a group", true), switch("friends", "Friendly names", true) } },
 	{ key = "map", name = "Map", on = true, pixels = true, point = "TOPRIGHT", x = -24, y = -24, options = {
@@ -106,7 +107,17 @@ function Settings.Load()
 	if version < 3 then
 		saved.auras = nil
 	end
-	TheInterfacePodDB.version = 3
+	-- The fourth redrew the pet and the target's target, and made everything solid.
+	if version < 4 then
+		saved.pet, saved.targettarget = nil, nil
+		for part, key in pairs({ hud = "glass", plates = "others" }) do
+			if saved[part] then
+				saved[part][key] = nil
+				saved[part] = next(saved[part]) and saved[part]
+			end
+		end
+	end
+	TheInterfacePodDB.version = 4
 	-- These two are The Pod's now, for all of the addons. What was chosen here goes on there.
 	local hud = saved.hud or {}
 	ThePod.AdoptSettings({ theme = hud.light and "light" or nil, motion = hud.motion })

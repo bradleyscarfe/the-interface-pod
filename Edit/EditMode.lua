@@ -117,6 +117,11 @@ local function Dashes(mover)
 			self[i]:SetShown(on)
 		end
 	end
+	function lines:SetAlpha(alpha)
+		for i = 1, 4 do
+			self[i]:SetAlpha(alpha)
+		end
+	end
 	return lines
 end
 
@@ -133,7 +138,7 @@ function Mover:Paint()
 	Style.Colour(self.tag.back, gold and "gold" or "surface")
 	Style.Colour(self.tag.text, gold and "onGold" or "text")
 	local on = Settings.Get(self.key, "on")
-	self:SetAlpha(on and 1 or 0.6)
+	self.dashes:SetAlpha(on and 1 or 0.6)
 	Parts.all[self.key].holder:SetAlpha(self.dragging and Look.dragged or on and 1 or Look.dimmed)
 end
 

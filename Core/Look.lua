@@ -3,8 +3,8 @@ Look: every colour, size, font and picture the HUD is drawn with, and nothing el
 Designer project; this file is where its values go, so no other file holds a colour or a measurement of the style. What
 all of the addons share, the colours of panels and texts and the fonts, comes from The Pod.
 The values for the player and target, nameplates, action bars, minimap and chat are from its HUD design of 27 December
-2026, in pixels of a screen 1440 high (Look.Pixel). The parts that were not redrawn, such as the party, still have the
-values of its page "Top left" of 25 December.
+2026, in pixels of a screen 1440 high (Look.Pixel). The party, the focus and the experience bar were not redrawn and still
+have the values of its page "Top left" of 25 December.
 ]]
 
 local _, UI = ...
@@ -22,8 +22,9 @@ UI.Look = Look
 -- White pictures, coloured in code; tools/make_media.py draws them. Those that are light or shadow have their own colours.
 Look.picture = { bar = WHITE, white = WHITE, square = WHITE, round = MEDIA .. "Round" }
 for _, name in ipairs({ "Panel", "Edge", "Outline", "Small", "Pill", "Dash", "Leader", "Elite", "Boss", "Fight", "Resting", "Mail",
-	"Sheen", "IconSheen", "EmptySlot", "Press", "Fade", "Spark", "Slant", "Stripes", "StripesLeft", "BodyEnd", "PlateEnd", "ThickMask", "ThickMaskLeft", "ThinMask", "ThinMaskLeft", "Corners", "SlotLine", "Glow", "Corner",
-	"Disc", "Dot", "RingShade", "FaceShade", "PlateRing", "DragonElite", "DragonRare", "DragonRareelite", "Halo", "Gap", "Queue", "Addons", "Tracking", "Quest", "Plus", "Minus" }) do
+	"Sheen", "IconSheen", "EmptySlot", "Press", "Fade", "Spark", "SparkSmall", "Slant", "Stripes", "StripesLeft", "BodyEnd", "PlateEnd", "ThickMask", "ThickMaskLeft", "ThinMask", "ThinMaskLeft",
+	"BodyEndSmall", "ThickMaskSmall", "ThickMaskSmallLeft", "ThinMaskSmall", "ThinMaskSmallLeft", "Corners", "SlotLine", "Glow", "Corner",
+	"Disc", "Dot", "RingShade", "FaceShade", "FaceShadeSmall", "PlateRing", "DragonElite", "DragonRare", "DragonRareelite", "Halo", "Gap", "Queue", "Addons", "Tracking", "Quest", "Plus", "Minus", "Uneasy", "Unhappy" }) do
 	Look.picture[name:sub(1, 1):lower() .. name:sub(2)] = MEDIA .. name
 end
 Look.slice = { size = 16, scale = 0.375 } -- a panel picture's fixed corner in pixels, and the scale it is drawn at: a corner of 6
@@ -31,7 +32,7 @@ Look.slice = { size = 16, scale = 0.375 } -- a panel picture's fixed corner in p
 local FONTS = "Interface\\AddOns\\ThePod\\Media\\Fonts\\"
 local ROBOTO, MEDIUM, MONO = FONTS .. "Roboto-Regular.ttf", FONTS .. "Roboto-Medium.ttf", FONTS .. "RobotoMono-Medium.ttf"
 Look.font = {
-	label = { file = MEDIUM, size = 14 }, body = { file = ROBOTO, size = 14 }, small = { file = ROBOTO, size = 12 },
+	label = { file = MEDIUM, size = 14 }, labelSmall = { file = MEDIUM, size = 12 }, body = { file = ROBOTO, size = 14 }, small = { file = ROBOTO, size = 12 },
 	number = { file = MONO, size = 11 }, big = { file = MONO, size = 16 },
 	count = { file = MONO, size = 14 }, chat = { file = ROBOTO, size = 16 },
 }
@@ -55,16 +56,16 @@ end
 -- The same in both: what is on a bar or straight on the game.
 local shared = {
 	lit = hex("ffffff"), litQuiet = hex("dfe4ea"),
-	empty = hex("080e16", 0.7), trail = hex("ffffff", 0.45), shield = hex("ffffff", 0.38), tag = hex("080e16", 0.78),
+	empty = hex("080e16"), trail = hex("ffffff", 0.45), shield = hex("ffffff", 0.38),
 	health = hex("5f9434"), half = hex("b8901f"), low = hex("ab322e"),
 	hostile = hex("c2413b"), neutral = hex("b8901f"), friendly = hex("3f8f3a"), tapped = hex("74797f"), offline = hex("74797f"),
 	cast = hex("96733a"), channel = hex("96733a"), locked = hex("67717c"), stopped = hex("ab322e"),
 	experience = hex("7d5bb0"), rested = hex("3d6fa8", 0.6),
 	hover = hex("ffffff", 0.12), press = hex("000000", 0.35), flash = hex("ffffff", 0.4),
 	cooldownShade = hex("000000", 0.6), cooldown = hex("080e16", 0.66),
-	black = hex("000000"), quietKey = hex("a8a8a8"), slotHover = hex("ffffff", 0.18), slotEmpty = hex("ffffff", 0.07), healing = hex("ffffff", 0.34),
+	black = hex("000000"), quietKey = hex("a8a8a8"), slotHover = hex("ffffff", 0.18), slotEmpty = hex("121212"), healing = hex("ffffff", 0.34),
 	proc = hex("ffd23f"), quest = hex("ffd23f"), picked = hex("89cff0"), rankGold = hex("d9a441"), rankSilver = hex("c9ced6"), mark = hex("d6b380"),
-	chatQuiet = hex("b7c3cf"), chatTime = hex("a9b2bd"), npc = hex("6fdc6a"), divider = hex("a9b2bd", 0.56),
+	chatQuiet = hex("b7c3cf"), chatTime = hex("a9b2bd"), npc = hex("6fdc6a"), divider = hex("5f646a"), uneasy = hex("f2c14e"), unhappy = hex("f0604d"),
 	shade = hex("000000", 0.35), silver = hex("c7c7cf"), danger = hex("ea716c"), attacker = hex("ff8f8a"), gained = hex("cdb6f0"),
 }
 
@@ -76,6 +77,7 @@ end
 Look.meter = { health = meter("1f6b2a", "7fd65a"), half = meter("8a5a10", "f2c14e"), low = meter("7a1717", "f0604d"), cast = meter("8a5a10", "f2c14e"),
 	stopped = meter("7a1717", "f0604d"), locked = meter("3d454e", "aab4bf"), plateLocked = meter("4b525c", "c3c9d1"),
 	MANA = meter("1c3f94", "55b4f5"), RAGE = meter("7d1622", "ee5a4a"), ENERGY = meter("94720f", "f7e06a") }
+Look.meter.FOCUS = Look.meter.ENERGY -- should the game say a hunter's pet has it: yellow, as the pet's bar is drawn
 -- One made from a single colour, for the nameplates.
 function Look.MeterOf(r, g, b)
 	local from = { r * 0.45, g * 0.45, b * 0.45, 1 }
@@ -98,17 +100,24 @@ Look.class = { WARRIOR = hex("9c7550"), PALADIN = hex("c06a8f"), HUNTER = hex("5
 	MAGE = hex("2b8fae"), WARLOCK = hex("7072c4"), DRUID = hex("c0631a") }
 Look.dispel = { Magic = hex("4a9cf5"), Curse = hex("c583f6"), Disease = hex("c98a4b"), Poison = hex("4fb848"), None = hex("ea716c") }
 
--- Seconds. Everything that moves slows down at its end, except the end of a cast.
-Look.motion = { show = 0.15, hide = 0.3, trailWait = 0.15, castTurn = 0.1, castOut = 0.3, failOut = 0.15, slide = 0.2, slideWait = 0.1, slotFlash = 0.3, auraIn = 0.15, gain = 0.4 }
+-- Seconds. Everything that moves slows down at its end, except the end of a cast and the fades of the chat.
+Look.motion = { show = 0.15, hide = 0.3, trailWait = 0.15, castTurn = 0.1, castOut = 0.3, failOut = 0.15, slide = 0.2, slideWait = 0.1, slotFlash = 0.3, auraIn = 0.15, gain = 0.4,
+	chatShow = 0.3, chatHide = 0.8 }
 
 -- Slanted bars. An end leans 60 degrees: lean is how far across for one down. The pictures of ends are drawn for a height and
 -- a corner, given here, and are wide enough for the slant and two corners.
 Look.lean = 1 / math.tan(math.rad(60))
-Look.ends = { bodyEnd = { 56, 6 }, plateEnd = { 16, 4 }, thickMask = { 32, 2 }, thinMask = { 12, 2 } }
-Look.spark = { width = 32, before = 26, strength = 0.6 }
+Look.ends = { bodyEnd = { 56, 6 }, plateEnd = { 16, 4 }, thickMask = { 32, 2 }, thinMask = { 12, 2 },
+	bodyEndSmall = { 29, 4 }, thickMaskSmall = { 14, 2 }, thinMaskSmall = { 6, 2 } }
+-- The light on a bar's end: how wide its picture is, and how much of that is before the bright line's end.
+Look.spark = { spark = { width = 32, before = 26 }, sparkSmall = { width = 24, before = 18 }, strength = 0.6 }
 Look.border = 4 -- of black around the player's and the target's bars, the trays of the action bars and the map
-Look.frame = { portrait = 88, nameSpace = 4, level = 24, apart = 4, out = -6, castGap = 4, cast = 24, castPad = 6, dragon = 2.5, ring = 4, icon = 32, iconGap = 4 }
-Look.plate = { border = 2, level = 24, levelOut = 7.38, others = 0.6, cast = 16, castX = 17.56, castWidth = 133.2, castGap = 4, castPad = 4, gap = 4, signGap = 6, mark = 16 }
+Look.frame = { border = Look.border, portrait = 88, ring = 4, shade = "faceShade", name = "label", nameSpace = 4, level = 24, mark = 16, apart = 4, out = -6,
+	body = "bodyEnd", thick = "thickMask", thin = "thinMask", spark = "spark", castGap = 4, cast = 24, castPad = 6, dragon = 2.5, icon = 32, iconGap = 4 }
+-- The same for the pet and the target's target, which have no ring around their portrait.
+Look.smallFrame = { border = 3, portrait = 44, ring = 0, shade = "faceShadeSmall", name = "labelSmall", nameSpace = 3, level = 18, mark = 14, apart = 2, out = -2,
+	body = "bodyEndSmall", thick = "thickMaskSmall", thin = "thinMaskSmall", spark = "sparkSmall" }
+Look.plate = { border = 2, level = 24, levelOut = 7.38, cast = 16, castX = 17.56, castWidth = 133.2, castGap = 4, castPad = 4, gap = 4, signGap = 6, mark = 16 }
 Look.slot = { border = 4, apart = 8, glow = 8, corner = 8.5 }
 Look.disc = { circle = 24, icon = 16, apart = 4, dot = 10, dotEdge = 2, name = 4 }
 Look.words = { line = 22, between = 8, time = 42, side = 8, divider = 2, tabs = 16, field = 32, fieldGap = 8, tabRow = 28 }
@@ -126,7 +135,7 @@ Look.dimmed, Look.dragged = 0.38, 0.72 -- someone too far away or offline, or a 
 Look.aura = { icon = 32, gap = 4, split = 8 } -- yours: between icons and rows, and from the last row of buffs to the debuffs
 Look.mark = 16 -- the marks for a leader, an elite, a fight and so on
 Look.snap = 8 -- the grid that parts settle on in move mode, and how near an edge must be to another to settle on that
-Look.chatQuiet = 15 -- seconds after the mouse and the typing have gone before the chat's background fades
+Look.chatQuiet = 5 -- seconds after the mouse and the typing have gone before the chat's background fades
 
 Look.row = { pad = 16, height = 48, slider = 60, between = 2 } -- the lines in the "Edit HUD" window
 

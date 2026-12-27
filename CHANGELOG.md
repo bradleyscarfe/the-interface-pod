@@ -4,13 +4,16 @@
 
 - A new look for the player and target, nameplates, action bars, map and chat, after a new design:
   - Player and target are in the lower middle, with round portraits, slanted bars with light on their end, and the cast bar as part of the frame. Elites and rares have a dragon. The numbers show with the mouse, or always.
+  - The pet and your target's target have the same kind of frame, smaller, under yours and your target's. A hunter's pet has a yellow face when it is a little unhappy and a red one when it is unhappy.
+  - Names stand in the middle of the bars, and end in dots when they are too long.
+  - Backgrounds are solid everywhere: panels, empty slots and nameplates. "Panel strength" and "Strength when not your target" are gone.
   - Combo points are a bar of five pieces under your energy, which turns gold and glows with all five.
   - Your cast bar turns red when someone interrupts it, and grey when the cast fails by itself.
   - Your buffs and debuffs are beside the map, in rows of ten, the debuffs below the buffs.
-  - Nameplates are slanted too. Your target has a light blue border and the others are fainter. New: crowd control, quest progress and threat in a group. The names of friends stand right over their heads.
+  - Nameplates are slanted too. Your target has a light blue border. New: crowd control, quest progress and threat in a group. The names of friends stand right over their heads.
   - Action bars are on black trays. Bars 5 and 6 are on the right side of the screen and 7 and 8 on the left. New: a totem bar, and colours for too far away, not enough power and not usable.
   - The map is round, with small signs on its edge for mail, a queue and a dungeon, and your group in class colours. The square map and the coordinates are gone. The calendar opens with a right-click on the clock.
-  - Each chat message has its time beside it. The black background and the tabs show only for the mouse and while you type, and the border of the box you type in has the channel's colour.
+  - Each chat message has its time beside it. The black background and the tabs show only for the mouse and while you type. They fade in, and out again 5 seconds later. The border of the box you type in has the channel's colour.
   - Numbers and other outlined words in Roboto Mono have cleaner edges.
 - The game's menu and bag buttons are hidden. Turn them on again under Action bars in the options.
 - What you had changed about these parts goes back to how it comes, as their sizes and places are new.

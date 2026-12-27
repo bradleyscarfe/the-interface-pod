@@ -3,12 +3,11 @@ Plates: the bars over enemies' heads, and the names over friends'. Each hangs on
 its place and its clicks and is made invisible. Nameplates the game forbids addons to touch (friends' in dungeons)
 stay as they are.
 
-Your target has a light blue border and is at full strength; the others are fainter until the mouse is over them. In a
-group and a fight, the bars say who the enemy is after, and all are at full strength.
+Your target has a light blue border. In a group and a fight, the bars say who the enemy is after.
 ]]
 
 local _, UI = ...
-local Style, Look, Anim, Parts, Settings, Units = UI.Style, UI.Look, UI.Anim, UI.Parts, UI.Settings, UI.Units
+local Style, Look, Parts, Settings, Units = UI.Style, UI.Look, UI.Parts, UI.Settings, UI.Units
 
 local plates = {} -- by the game's nameplate frame
 local shown = {} -- by unit
@@ -110,8 +109,8 @@ end
 -- Who it is: a player's class, how it feels about you, or how close it is to attacking you.
 function Plate:Colours()
 	local danger = self:Danger()
-	self.alarmed = danger and Get("threat") and IsInGroup() and UnitAffectingCombat("player") or false
-	if self.alarmed then
+	local alarmed = danger and Get("threat") and IsInGroup() and UnitAffectingCombat("player")
+	if alarmed then
 		self.health:Paint(Look.MeterOf(unpack(Look.threat[danger])))
 	else
 		local r, g, b = Units.RingColour(self.unit)
@@ -121,8 +120,7 @@ function Plate:Colours()
 			self.health:Paint(Look.MeterOf(r, g, b))
 		end
 	end
-	Style.Colour(self.name, not self.alarmed and danger and danger >= 2 and "attacker" or "lit")
-	self:Strength()
+	Style.Colour(self.name, not alarmed and danger and danger >= 2 and "attacker" or "lit")
 end
 
 function Plate:Names()
@@ -182,15 +180,6 @@ function Plate:Target()
 	for _, piece in ipairs(self.border) do
 		Style.Colour(piece, colour)
 	end
-	self:Strength()
-end
-
-function Plate:Strength(instantly)
-	local strength = (self.chosen or self.over or self.alarmed) and 1 or Get("others") / 100
-	if strength ~= self.strength or instantly then
-		self.strength = strength
-		Anim.Fade(self.bars, strength, instantly and 0 or nil)
-	end
 end
 
 function Plate:Layout()
@@ -246,7 +235,6 @@ function Plate:Meet(unit)
 		self:Quest()
 		self:Colours()
 		self:Target()
-		self:Strength(true)
 		self.cast:SetUnit(Get("cast") and unit or nil)
 		self.auras:SetUnit(unit)
 		-- Crowd control has its own place beside the bar.
@@ -343,7 +331,6 @@ local function Removed(unit)
 		plate.cast:SetUnit(nil)
 		plate.auras:SetUnit(nil)
 		plate.control:SetUnit(nil)
-		plate.over = false
 		plate:Hide()
 		-- The game has taken its drawing off the nameplate by now, and puts it on another later.
 		if plate.theirs then
@@ -396,28 +383,6 @@ UI.OnLogin(function()
 				asked = false
 				Enemies("Quest")()
 			end)
-		end
-	end)
-
-	-- The game says when the mouse comes to someone, not when it leaves them.
-	local under
-	local function Mouse()
-		local base = UnitExists("mouseover") and C_NamePlate.GetNamePlateForUnit("mouseover")
-		if base ~= under then
-			for _, one in ipairs({ under or false, base or false }) do
-				local plate = one and plates[one]
-				if plate then
-					plate.over = one == base
-					plate:Strength()
-				end
-			end
-			under = base
-		end
-	end
-	UI.RegisterEvent("UPDATE_MOUSEOVER_UNIT", Mouse)
-	C_Timer.NewTicker(0.1, function()
-		if under then
-			Mouse()
 		end
 	end)
 

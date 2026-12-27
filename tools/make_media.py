@@ -122,8 +122,23 @@ shades("EmptySlot", 8, 64, lambda _, down: (0, 0.45 * (1 - down)))
 shades("Press", 64, 64, lambda x, y: (0, 0.4 + 0.6 * max(0, 1 - y / 0.2, 1 - x / 0.1, 1 - (1 - x) / 0.1) ** 2 * 0.8))
 # A bar's second colour, stronger towards the end of what is full.
 shades("Fade", 64, 8, lambda x, _: (255, (x * 64 - 0.5) / 63))
-# The light on a bar's end: 24 of glow, a line of 2, and 6 behind it. Its first and last columns are empty, as they are stretched.
-shades("Spark", 32, 8, lambda x, _: (255, 0 if x < 0.04 or x > 0.96 else 0.5 * x / 0.75 if x < 0.75 else 1 if x < 0.8125 else 0.35 * (1 - x) / 0.1875))
+
+
+def spark(name, glow):
+    """The light on a bar's end: the glow, a line of 2, and 6 behind it. Its first and last columns are empty, as they are stretched."""
+    wide = glow + 8
+
+    def tone(x, _):
+        x *= wide
+        if x < 1 or x > wide - 1:
+            return 255, 0
+        return 255, 0.5 * x / glow if x < glow else 1 if x < glow + 2 else 0.35 * (wide - x) / 6
+
+    shades(name, wide, 8, tone)
+
+
+spark("Spark", 24)
+spark("SparkSmall", 16)  # for the pet and the target's target
 # Half of a rectangle: below the line from the top right to the bottom left.
 large = Image.new("L", (32 * OVER, 32 * OVER), 0)
 ImageDraw.Draw(large).polygon([(32 * OVER, 0), (32 * OVER, 32 * OVER), (0, 32 * OVER)], fill=255)
@@ -145,6 +160,10 @@ end("PlateEnd", (32, 32), 16, 4)  # behind a nameplate's bar
 # What cuts a bar to its shape: the health bar, and the power bar and a nameplate's bar.
 end("ThickMask", (32, 64), 32, 2, True)
 end("ThinMask", (16, 16), 12, 2, True)
+# The same three for the pet and the target's target.
+end("BodyEndSmall", (32, 32), 29, 4)
+end("ThickMaskSmall", (16, 16), 14, 2, True)
+end("ThinMaskSmall", (8, 8), 6, 2, True)
 
 # Black around round corners of 2 (at 0.375), to lie on something square.
 rounded("Corners", 2 / 0.375)
@@ -175,13 +194,17 @@ def ring(x, y):
     return grey, strength * max(0, min(1, (1 - in_circle(x, y)) * 64 + 0.5))
 
 
-def face(x, y):
-    far = in_circle(x, y)
-    return 0, 0 if far > 1 else ramp(far, (0, 0), (1 - 4 / 40, 0), (1 - 2 / 40, 0.28), (1, 0.8))
+def face(wide):
+    """The shadow is so wide, as a share of the portrait's radius."""
+    def tone(x, y):
+        far = in_circle(x, y)
+        return 0, 0 if far > 1 else ramp(far, (0, 0), (1 - wide, 0), (1 - wide / 2, 0.28), (1, 0.8))
+    return tone
 
 
 shades("RingShade", 128, 128, ring)
-shades("FaceShade", 128, 128, face)
+shades("FaceShade", 128, 128, face(4 / 40))
+shades("FaceShadeSmall", 64, 64, face(3 / 22))
 shape("PlateRing", 32, ("circle", (0, 0, 32, 32), 255, {}), ("circle", (32 / 12, 32 / 12, 32 - 32 / 12, 32 - 32 / 12), 0, {}))
 
 # A shield's stripes: 2 of white and 3 between, across a bar that leans. The game leans the picture with the bar, so here

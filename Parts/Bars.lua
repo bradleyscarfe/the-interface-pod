@@ -139,8 +139,7 @@ local function Empty(button, on)
 	button.slot = CreateFrame("Frame", nil, on)
 	button.slot:SetAllPoints(button)
 	button.slot:SetFrameLevel(math.max(0, button:GetFrameLevel() - 1))
-	Style.Texture(button.slot, "BACKGROUND", "white", "black"):SetAllPoints()
-	Style.Texture(button.slot, "BACKGROUND", "white", "slotEmpty", 1):SetAllPoints()
+	Style.Texture(button.slot, "BACKGROUND", "white", "slotEmpty"):SetAllPoints()
 	Style.Texture(button.slot, "BACKGROUND", "emptySlot", nil, 2):SetAllPoints()
 end
 

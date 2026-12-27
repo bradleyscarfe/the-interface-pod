@@ -1,6 +1,6 @@
 --[[
-Units: the frames for your target's target, your focus, your pet and your party, all the same kind of frame with
-different pieces switched on; and what every frame of a unit needs, which Frames.lua builds you and your target with.
+Units: the frames for your focus and your party, both the same kind of frame with different pieces switched on; and what
+every frame of a unit needs, which Frames.lua builds you, your target, your pet and your target's target with.
 
 Health is always hidden from addons, and names, power and class can be: such a value goes straight to a bar or a
 text and is never compared or calculated with. UI.issecret says whether a value is one.
@@ -56,9 +56,9 @@ end
 -- The health bar's colour as three numbers, which can be hidden ones.
 function Units.HealthColour(unit, byClass)
 	local c
-	if UnitIsPlayer(unit) or unit == "pet" then
+	if UnitIsPlayer(unit) then
 		local _, class = UnitClass(unit)
-		if not UnitIsConnected(unit) and unit ~= "pet" then
+		if not UnitIsConnected(unit) then
 			c = Look.Colour("offline")
 		elseif byClass and UI.issecret(class) then
 			return C_ClassColor.GetClassColor(class):GetRGB()
@@ -190,14 +190,14 @@ function Unit:Names()
 	self.name:SetWidth(math.max(20, content:GetWidth() - taken - Look.gap))
 end
 
--- Dimmed when someone is offline, or in the party and too far away to help.
+-- Dimmed when someone is offline, or in the party and too far away to help. The background stays solid.
 function Unit:Reach()
 	if UnitIsPlayer(self.unit) and not UnitIsConnected(self.unit) then
-		self:SetAlpha(Look.dimmed)
+		self.content:SetAlpha(Look.dimmed)
 	elseif self.key == "party" then
-		self:SetAlphaFromBoolean((UnitInRange(self.unit)), 1, Look.dimmed)
+		self.content:SetAlphaFromBoolean((UnitInRange(self.unit)), 1, Look.dimmed)
 	else
-		self:SetAlpha(1)
+		self.content:SetAlpha(1)
 	end
 end
 
@@ -226,7 +226,7 @@ function Unit:Sample()
 		mark:Hide()
 	end
 	self:Names()
-	self:SetAlpha(1)
+	self.content:SetAlpha(1)
 end
 
 --[[ The pieces from the top: the line of text, health, power, a strip for casts. A bar that is thick enough has its number
@@ -385,8 +385,6 @@ local function New(part, unit, sample)
 end
 
 -- When a frame is there at all. The game decides it, so it also works in a fight.
-local WHEN = { targettarget = "[@targettarget,exists] show; hide",
-	focus = "[@focus,exists] show; hide", pet = "[@pet,exists] show; hide" }
 function Units.SetWhen(frame, rule)
 	if not Settings.Get(frame.key, "on") then
 		rule = "hide"
@@ -399,20 +397,6 @@ function Units.SetWhen(frame, rule)
 	end
 end
 
-local function Single(key, sample)
-	local part = Parts.New(key)
-	local frame = New(part, key, sample)
-	frame:SetPoint("TOPLEFT")
-	part:Panel(frame) -- there only when the frame is
-	part.frame = frame
-	function part:Update()
-		self:Size(frame:Layout())
-		Units.SetWhen(frame, WHEN[key])
-		frame:Refresh(true)
-	end
-	return part
-end
-
 -- For when a frame is of someone else now. It fades in when there was none before; going from one to the next, the new
 -- values are just there.
 function Units.Again(part)
@@ -422,16 +406,22 @@ function Units.Again(part)
 		frame:Refresh(true)
 		local now = UnitExists(frame.unit)
 		if now and not there then
-			Anim.Run(frame, "appear", Look.motion.show, function(t) frame.content:SetAlpha(t) end)
+			Anim.Run(frame, "appear", Look.motion.show, function(t) frame:SetAlpha(t) end)
 		end
 		there = now
 	end
 end
 
 UI.OnLogin(function()
-	local ofTarget = Single("targettarget", "Its target")
-	local focus = Single("focus", "Focus")
-	local pet = Single("pet", "Pet")
+	local focus = Parts.New("focus")
+	focus.frame = New(focus, "focus", "Focus")
+	focus.frame:SetPoint("TOPLEFT")
+	focus:Panel(focus.frame) -- there only when the frame is
+	function focus:Update()
+		self:Size(self.frame:Layout())
+		Units.SetWhen(self.frame, "[@focus,exists] show; hide")
+		self.frame:Refresh(true)
+	end
 
 	local party = Parts.New("party")
 	party.members = {}
@@ -460,7 +450,6 @@ UI.OnLogin(function()
 	end
 
 	UI.RegisterEvent("PLAYER_FOCUS_CHANGED", Units.Again(focus))
-	UI.RegisterEvent("UNIT_PET", Units.Again(pet))
 	UI.RegisterEvent("GROUP_ROSTER_UPDATE", function()
 		for _, member in ipairs(party.members) do
 			member:Refresh(true)
@@ -482,12 +471,6 @@ UI.OnLogin(function()
 	UI.RegisterEvent("PLAYER_FOCUS_CHANGED", function()
 		if focus.frame.strip.unit then
 			focus.frame.strip:SetUnit("focus")
-		end
-	end)
-	-- The game sends no events for a target's target, so it is asked.
-	C_Timer.NewTicker(0.25, function()
-		if ofTarget.frame:IsVisible() then
-			ofTarget.frame:Refresh()
 		end
 	end)
 end)

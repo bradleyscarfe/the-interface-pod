@@ -18,11 +18,12 @@ for i = 1, 40 do
 	game.actions[i] = {}
 end
 -- Saved by the version that had the theme and the animations itself: The Pod goes on with them.
-TheInterfacePodDB = { version = 1, parts = { hud = { light = true, motion = false, glass = 40 }, bars = { slot = 44 }, cast = { width = 300 }, party = { width = 180 } } }
+TheInterfacePodDB = { version = 1, parts = { hud = { light = true, motion = false, glass = 40 }, bars = { slot = 44 }, cast = { width = 300 }, party = { width = 180 }, pet = { panel = false } } }
 game.load("ThePod", POD)
 local UI = game.load("TheInterfacePod", ".")
 local S = UI.Settings
-check(ThePod.GetTheme() == "light" and not ThePod.HasMotion() and S.Get("party", "width") == 180 and S.Get("hud", "glass") == 40, "what was chosen before is lost")
+check(ThePod.GetTheme() == "light" and not ThePod.HasMotion() and S.Get("party", "width") == 180, "what was chosen before is lost")
+check(not TheInterfacePodDB.parts.pet and TheInterfacePodDB.parts.hud.glass == nil and TheInterfacePodDB.version == 4, "options that are gone are still saved")
 check(S.Get("bars", "slot") == 40 and not TheInterfacePodDB.parts.bars and not TheInterfacePodDB.parts.cast, "sizes for the old design are still there")
 check(UI.Look.Colour("surface")[1] > 0.9, "the HUD isn't light with The Pod's theme")
 TheInterfacePodDB.parts.party, TheInterfacePodDB.parts.hud = nil, nil
@@ -53,6 +54,14 @@ at(parts.player.holder, 1262, 1010, 288, 114, "the player's frame")
 at(parts.target.holder, 1890, 1010, 288, 114, "the target's frame")
 at(units.player.disc, 1262, 1012, 96, 96, "the player's portrait")
 at(units.player.health, 1350, 1036, 193, 32, "the player's health")
+at(units.player.name, 1262 + 184 - 88, 1014, 176, 14, "the player's name")
+at(parts.pet.holder, 1262, 1132, 180, 58, "the pet's frame")
+at(units.pet.disc, 1262, 1139.5, 50, 50, "the pet's portrait")
+at(units.pet.health, 1308, 1153, 128.8, 14, "the pet's health")
+at(units.pet.power, 1308, 1170, 119, 6, "the pet's power")
+at(units.pet.name, 1262 + 110.8 - 60.8, 1135, 121.6, 12, "the pet's name")
+at(parts.targettarget.holder, 1998, 1132, 180, 58, "the target's target")
+at(units.targettarget.disc, 2128, 1139.5, 50, 50, "its portrait")
 at(parts.bars.holder, 1454, 1324, 532, 92, "the action bars")
 at(parts.map.holder, 3160, 24, 256, 292, "the map")
 at(parts.auras.holder, 3144 - 356, 42, 356, 108, "your buffs")
@@ -113,6 +122,16 @@ for _, secret in ipairs({ false, true }) do
 	end
 	check(ours.count._.words == "3/8" and ours.chosen and ours.bars:GetAlpha() == 1, "the target's nameplate")
 	check(near(ours.health:Share(), 0.62) and near((select(3, game.rect(ours.body))) * 1.2, 160), "a nameplate's size")
+	-- Nobody is fainter than your target.
+	game.units.nameplate3 = { name = "Burning Blade Thug", enemy = true, health = 1, max = 2 }
+	game.plate("nameplate3", 300, 200)
+	local faint = false
+	for _, o in ipairs(game.made) do
+		faint = faint or o.bars and o.bars:GetAlpha() < 1
+	end
+	check(not faint, "a nameplate that can be seen through")
+	game.fire("NAME_PLATE_UNIT_REMOVED", "nameplate3")
+	table.remove(game.plates)
 	game.units.nameplate2 = { name = "Innkeeper", role = "Innkeeper", health = 1, max = 1 }
 	game.plate("nameplate2", -200, 200)
 	for _, o in ipairs(game.made) do
@@ -192,7 +211,7 @@ for _, secret in ipairs({ false, true }) do
 end
 
 -- A party, a pet and a focus.
-game.units.pet = { name = "Razor", health = 91, max = 100 }
+game.units.pet = { name = "Razor", level = 51, health = 91, max = 100, power = 60, powerMax = 100, powerType = "FOCUS" }
 game.units.focus = enemy
 for i, class in ipairs({ "WARRIOR", "PRIEST", "MAGE", "DRUID" }) do
 	game.units["party" .. i] = { name = "Friend " .. i, class = class, player = true, health = 60 + i, max = 100, power = 10, powerMax = 20, leader = i == 1, offline = i == 3, far = i == 4, debuffs = { {} } }
@@ -201,9 +220,55 @@ game.fire("UNIT_PET", "player")
 game.fire("PLAYER_FOCUS_CHANGED")
 game.fire("GROUP_ROSTER_UPDATE")
 Target(game.units.party1)
-check(units.party2:IsVisible() and units.party3:GetAlpha() == UI.Look.dimmed and units.party4:GetAlpha() == UI.Look.dimmed, "the party")
+check(units.party2:IsVisible() and units.party3.content:GetAlpha() == UI.Look.dimmed and units.party4.content:GetAlpha() == UI.Look.dimmed, "the party")
+check(units.party3:GetAlpha() == 1 and units.party3.panel:GetAlpha() == 1, "the background of someone offline can be seen through")
+Target(game.units.party3)
+check(units.target.health:GetAlpha() == UI.Look.dimmed and units.target:GetAlpha() == 1 and units.target.disc:GetAlpha() == 1, "a target who is offline")
+Target(game.units.party1)
 check(units.party1.chosen:GetAlpha() == 1 and units.party2.chosen:GetAlpha() == 0, "the chosen party member")
 check(units.party3.number._.words == "Offline", "someone offline")
+
+-- A hunter's pet: a face when it isn't happy. Then your target's target, which nobody tells about when it changes.
+for mood, picture in ipairs({ "Unhappy", "Uneasy", false }) do
+	game.units.pet.mood = mood
+	game.fire("UNIT_HAPPINESS", "pet")
+	local circle = units.pet.circles.mood
+	check(circle:IsShown() == (picture ~= false) and (not picture or tostring(circle.mark._.picture):find(picture)), "the pet's mood " .. mood)
+end
+at(units.pet.circles.level, 1262 + 25 - 16.26 - 9, 1164.5 - 16.26 - 9, 18, 18, "the pet's level")
+game.units.pet.mood = 1
+game.fire("UNIT_HAPPINESS", "pet")
+S.Set("pet", "mood", false)
+check(not units.pet.circles.mood:IsShown(), "a mood that is turned off")
+S.Reset("pet")
+game.units.pet.mood = nil
+for _, secret in ipairs({ false, true }) do
+	game.secret = secret
+	local ofTarget, drawn = units.targettarget, 0
+	local draw = SetPortraitTexture
+	SetPortraitTexture = function(texture, unit)
+		drawn = drawn + (unit == "targettarget" and 1 or 0)
+		draw(texture, unit)
+	end
+	game.units.targettarget = { name = "Morrag", guid = "Player-2", player = true, class = "WARRIOR", health = 40, max = 100, power = 1, powerMax = 2, powerType = "RAGE" }
+	game.drive()
+	game.tick(0.6)
+	check(ofTarget:IsVisible() and ofTarget.name._.words == "Morrag" and near(ofTarget.health:Share(), 0.4), "your target's target")
+	check(ofTarget.name._.tint[1] == 1 and ofTarget.name._.tint[2] == 1 and not ofTarget.ring, "the name of your target's target isn't white")
+	drawn = 0
+	game.units.targettarget.health = 30
+	game.tick(1)
+	check(near(ofTarget.health:Share(), 0.3) and (secret or drawn == 0), "your target's target doesn't follow")
+	game.units.targettarget = { name = "Elsin", guid = "Player-3", player = true, class = "PRIEST", health = 90, max = 100, power = 1, powerMax = 2, powerType = "MANA" }
+	game.tick(0.6)
+	check(ofTarget.name._.words == "Elsin" and drawn > 0, "someone else as your target's target")
+	game.units.targettarget = nil
+	game.drive()
+	game.tick(0.6)
+	check(not ofTarget:IsVisible(), "a target's target that is gone")
+	SetPortraitTexture = draw
+end
+game.secret = false
 
 -- Experience, then the highest level with and without a reputation.
 game.rested = 200
@@ -271,8 +336,31 @@ S.Reset()
 ChatFrame1EditBox._.scripts.OnEditFocusGained(ChatFrame1EditBox)
 game.tick(0.5)
 ChatFrame1EditBox._.scripts.OnEditFocusLost(ChatFrame1EditBox)
-game.tick(40)
+-- It goes 5 seconds later, and can be seen going. The words have an outline as soon as it starts to.
+local function outlined()
+	for _, o in ipairs(game.made) do
+		if o._.kind == "FontString" and o._.size == 16 and o._.file == "Roboto-Regular.ttf" and o:IsVisible() and o._.words ~= "" then
+			return o._.flags ~= ""
+		end
+	end
+end
+ChatFrame1:AddMessage("words to look at")
+game.tick(4.5)
+check(parts.chat.back:GetAlpha() == 1 and outlined() == false, "the chat's background goes too early")
+game.tick(0.9)
+local half = parts.chat.back:GetAlpha()
+check(half > 0.2 and half < 0.8 and outlined(), "the chat's background doesn't fade: " .. half)
+game.tick(1)
 check(parts.chat.back:GetAlpha() == 0, "the chat's background stays")
+game.over = parts.chat.holder
+game.tick(0.25)
+half = parts.chat.back:GetAlpha()
+check(half > 0.2 and half < 0.9 and outlined(), "the chat's background doesn't fade in: " .. half)
+game.tick(0.4)
+check(parts.chat.back:GetAlpha() == 1 and outlined() == false, "the chat's background isn't there for the mouse")
+game.over = nil
+game.tick(7)
+check(parts.chat.back:GetAlpha() == 0, "the chat's background stays after the mouse")
 check(GetCVar("showTimestamps") == "none", "the game writes the time as well")
 local function said(words)
 	for _, o in ipairs(game.made) do
@@ -396,7 +484,6 @@ game.click(cancel)
 check(not UI.editing and not window:IsVisible() and S.Get("target", "scale") == 100 and next(TheInterfacePodDB.parts) == nil, "Cancel kept something")
 SlashCmdList.THEINTERFACEPOD()
 game.tick(0.5)
-S.Set("hud", "glass", 0)
 S.Set("bars", "slot", 48)
 S.Set("menu", "on", true)
 S.Set("menu", "show", "always")
@@ -486,6 +573,6 @@ for _, object in ipairs(game.made) do
 	end
 end
 check(outlined > 0 and not wrong, wrong)
-check(UI.Units.frames.pet.powerText._.flags == "OUTLINE, SLUG", "the pet's numbers")
+check(UI.Units.frames.pet.healthText._.flags == "OUTLINE, SLUG", "the pet's number")
 
 print("All good: " .. checks .. " checks, " .. #game.made .. " frames, pictures and texts")

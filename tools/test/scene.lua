@@ -44,6 +44,10 @@ return function(game, scene)
 		units.player.cast = { name = "Aimed Shot", whole = 3, left = 1.9 }
 		units.target.cast = { name = "Shadow Bolt", whole = 2.5, left = 1.4 }
 		units.player.heal = 300
+		if not game.combo then
+			units.pet = { name = "Razor", level = 51, health = 1420, max = 1560, power = 60, powerMax = 100, powerType = "FOCUS", mood = 2 }
+		end
+		units.targettarget = { name = "Morrag", player = true, class = "WARRIOR", level = 52, health = 60, max = 100, power = 40, powerMax = 100, powerType = "RAGE" }
 		game.fire("PLAYER_TARGET_CHANGED")
 		game.fire("UNIT_SPELLCAST_START", "player")
 		units.nameplate1 = units.target

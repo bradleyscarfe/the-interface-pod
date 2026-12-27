@@ -99,7 +99,13 @@ return function(game)
 		return curve:Evaluate((unit.power or 0) / unit.powerMax)
 	end
 	function GetComboPoints() local points = game.combo or 0; return game.secret and hide(points) or points end
-	function UnitGUID(id) return id == "player" and "Player-1" or "Creature-1" end
+	function UnitGUID(id)
+		local guid = id == "player" and "Player-1" or game.units[id] and game.units[id].guid or "Creature-1"
+		return game.secret and id ~= "player" and hide(guid) or guid
+	end
+	-- A hunter's pet, from 1 (unhappy) to 3 (happy); other pets have no mood.
+	function HasPetUI() return game.units.pet ~= nil, game.units.pet ~= nil and game.units.pet.mood ~= nil end
+	C_PetInfo = { GetPetHappiness = function() if game.units.pet and game.units.pet.mood then return game.units.pet.mood, 100, 0 end end }
 	function CreateUnitHealPredictionCalculator()
 		return { SetIncomingHealClampMode = noop, SetDamageAbsorbClampMode = noop, GetIncomingHeals = function(self) return hide(self.heal) end, GetDamageAbsorbs = function(self) return hide(self.shield) end }
 	end

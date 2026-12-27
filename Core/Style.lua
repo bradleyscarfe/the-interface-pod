@@ -2,7 +2,7 @@
 Style: the pieces the HUD is drawn with. Every part is built from these, so a change to the look is made here or in
 Look and shows everywhere. A colour is given by its name in Look, and follows the dark or light design by itself.
 
-	UI.Style.Panel(frame)                       -- the see-through background, a frame of its own: panel:SetShown(on)
+	UI.Style.Panel(frame)                       -- the background, a frame of its own: panel:SetShown(on)
 	UI.Style.Text(frame, "label", "text")       -- on a panel
 	UI.Style.LitText(frame, "number")           -- on a bar or straight on the game: white with a dark outline
 	UI.Style.Ground(text, "quiet", panelIsOn)   -- for a text that is one or the other
@@ -21,7 +21,7 @@ local Look = UI.Look
 local Style = {}
 UI.Style = Style
 
-local coloured, panels = {}, {}
+local coloured = {}
 
 -- Paints a texture or a text in a named colour, and again whenever the design changes.
 function Style.Colour(region, name, alpha)
@@ -69,9 +69,8 @@ function Style.Panel(parent, around)
 	local panel = CreateFrame("Frame", nil, parent)
 	panel:SetFrameLevel(parent:GetFrameLevel())
 	panel:SetAllPoints(around or parent)
-	panel.fill = Style.Sliced(panel, "BACKGROUND", "panel", "surface", -8)
-	panel.edge = Style.Sliced(panel, "BACKGROUND", "edge", "edge", -7)
-	panels[#panels + 1] = panel
+	Style.Sliced(panel, "BACKGROUND", "panel", "surface", -8)
+	Style.Sliced(panel, "BACKGROUND", "edge", "edge", -7)
 	return panel
 end
 
@@ -162,6 +161,7 @@ end
 
 	meter = Style.Meter(frame, { flip = true, far = "thickMask", near = "thinMask" })   -- flip: it empties towards the right;
 	                                                                                 -- far, near: how its two ends are cut
+	                                                                                 -- spark: another picture for the light
 	meter:Layout(width, height, cut)       -- cut: how far the moving end leans in; 0 is straight
 	meter:Fill(value, max)                 meter:Paint(Look.meter.health)
 	meter:Light(0.6)                       -- the light on its end; none on a full or an empty bar
@@ -278,7 +278,7 @@ function Meter:Layout(width, height, cut)
 		region:SetWidth(math.max(0.01, cut))
 	end
 	-- The light leans by where on the picture each corner is: the picture itself is straight and empty at its sides.
-	local long = Look.spark.width
+	local long = Look.spark[self.sparkName].width
 	local far = (long + cut) / long
 	self.spark:SetWidth(long + cut)
 	if self.flip then
@@ -300,7 +300,7 @@ end
 
 function Style.Meter(parent, how)
 	local meter = Mixin(CreateFrame("StatusBar", nil, parent), Meter)
-	meter.flip, meter.masks, meter.emptied, meter.slants = how.flip or false, {}, {}, {}
+	meter.flip, meter.masks, meter.emptied, meter.slants, meter.sparkName = how.flip or false, {}, {}, {}, how.spark or "spark"
 	local near, far = meter.flip and "RIGHT" or "LEFT", meter.flip and "LEFT" or "RIGHT"
 	local level = meter:GetFrameLevel()
 	local drawn = {}
@@ -379,9 +379,10 @@ function Style.Meter(parent, how)
 	local lit = CreateFrame("Frame", nil, clip)
 	lit:SetAllPoints(meter)
 	lit:SetFrameLevel(level + 4)
-	meter.spark = Draw(lit, "ARTWORK", "spark")
+	meter.spark = Draw(lit, "ARTWORK", meter.sparkName)
 	meter.spark:SetBlendMode("ADD")
-	local out = Look.spark.width - Look.spark.before
+	local light = Look.spark[meter.sparkName]
+	local out = light.width - light.before
 	meter.spark:SetPoint("TOP" .. far, filled, "TOP" .. far, meter.flip and -out or out, 0)
 	meter.spark:SetPoint("BOTTOM" .. far, filled, "BOTTOM" .. far, meter.flip and -out or out, 0)
 	meter.spark:SetAlpha(0)
@@ -468,20 +469,11 @@ function Style.CropIcon(texture)
 	texture:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 end
 
--- How strong the backgrounds are. At none, a part looks as if its background were turned off.
-function Style.PanelsOn()
-	return UI.Settings.Get("hud", "glass") > 0
-end
-
 UI.RegisterMessage("SETTINGS", function(_, part)
 	if part and part ~= "hud" then
 		return
 	end
 	for region, how in pairs(coloured) do
 		Style.Colour(region, how[1], how[2])
-	end
-	for _, panel in ipairs(panels) do
-		Look.Set(panel.fill, "surface", panel.solid or UI.Settings.Get("hud", "glass") / 100)
-		panel.edge:SetAlpha(panel.solid or Style.PanelsOn() and 1 or 0)
 	end
 end)

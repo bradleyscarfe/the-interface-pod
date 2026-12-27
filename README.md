@@ -9,13 +9,14 @@ A clean, minimal replacement for the HUD in **World of Warcraft: Forever**: slan
 ## What's included
 
 - **Player and target**, with a round portrait whose ring says who someone is, slanted health and power bars, a cast bar, and a dragon around elites and rares. The numbers show with the mouse. Rogues and druids get a bar for combo points under it
-- **Target's target, focus and pet**, as small bars
+- **Pet and target's target**, the same frames but smaller, under yours and your target's. A hunter's pet has a small face when it isn't happy
+- **Focus**, as a small bar
 - **Party** frames with the debuffs you can remove, dimmed when someone is too far away
 - **Buffs and debuffs**, yours beside the map and your target's above its name
 - **Action bars** 1 to 8 and the pet, stance and totem bars: the game's own buttons on black trays, so your keys keep working. Icons turn red when the target is too far away, blue without enough power and grey when they can't be used
 - **Nameplates** for enemies, with your debuffs, crowd control, their casts, quest progress and, in a group, who is close to attacking you; and simple names over friends
 - **Map**, round, with the area, the time, your group in class colours, and small signs for mail, a queue or a dungeon
-- **Chat** with the time beside each message, a background that is there only for the mouse and while you type, and a box to type in with a border in the channel's colour
+- **Chat** with the time beside each message, a background that is there only for the mouse and while you type and fades 5 seconds after, and a box to type in with a border in the channel's colour
 - **Experience**, or the reputation you follow at the highest level
 - **Menu and bag buttons** are hidden, as their keys do the same. You can have them back, for when the mouse is there
 
@@ -27,7 +28,7 @@ Type `/hud` when you are not in a fight.
 
 - **Drag** a part to move it. It settles on a grid, on the edges of other parts and on the middle of the screen.
 - **Click** a part and drag one of its corners to resize it, or right-click it for its options: bar sizes, numbers, portrait, buffs and so on.
-- The **Edit HUD** window turns parts on and off. **Whole HUD** has how strong the panels are and whether the chat fades.
+- The **Edit HUD** window turns parts on and off. **Whole HUD** has whether the chat's background fades.
 - **Done** keeps your changes, **Cancel** puts everything back.
 
 The same options, without the dragging, are in the options menu that my addons share: type `/pod`. There, **General** has the dark and light colours and the animations, for all of the addons.

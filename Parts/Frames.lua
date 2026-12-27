@@ -165,15 +165,114 @@ function Unit:Portrait()
 end
 
 function Unit:Combo()
-	if not self.pips then
-		return
+	if self.points then
+		local on = self:Get("combo") and (PLAYER_CLASS ~= "DRUID" or UnitPowerType("player") == Enum.PowerType.Energy)
+		local points = on and GetComboPoints("player", "target") or 0
+		for _, gate in ipairs(self.points.gates) do
+			gate:SetValue(points)
+		end
+		self.points:SetShown(UI.issecret(points) or points > 0)
 	end
-	local on = self:Get("combo") and (PLAYER_CLASS ~= "DRUID" or UnitPowerType("player") == Enum.PowerType.Energy)
-	self.pips:SetAlpha(on and 1 or 0)
-	local points = GetComboPoints("player", "target")
+end
+
+--[[ How many combo points there are can be hidden from us, so nothing here asks. Everything that comes with a point hangs on
+	a "gate": an unseen bar that is empty below that many points and full from there on. ]]
+local function Gate(parent, points)
+	local gate = CreateFrame("StatusBar", nil, parent)
+	gate:SetStatusBarTexture(Look.picture.white)
+	gate:SetStatusBarColor(1, 1, 1, 0)
+	gate:SetMinMaxValues(points - 1, points)
+	gate:SetValue(0)
+	gate.open = gate:GetStatusBarTexture()
+	return gate
+end
+
+local function Gradient(texture, colours)
+	texture:SetGradient("VERTICAL", CreateColor(unpack(colours[2])), CreateColor(unpack(colours[1])))
+end
+
+local function NewPoints(content)
+	local look = Look.combo
+	local points = CreateFrame("Frame", nil, content)
+	points:SetFrameLevel(content:GetFrameLevel() + 1)
+	-- The first point shows it all, with the room for the glow around it.
+	local first = Gate(points, 1)
+	first:SetPoint("TOPLEFT", -look.glow, look.glow)
+	first:SetPoint("BOTTOMRIGHT", look.glow, -look.glow)
+	local clip = CreateFrame("Frame", nil, points)
+	clip:SetAllPoints(first.open)
+	clip:SetClipsChildren(true)
+	local all = Gate(clip, COMBO_MAX)
+	all:SetAllPoints(first)
+	local glow = Style.Texture(all, "BACKGROUND", "halo", "proc")
+	glow:SetTextureSliceMargins(28, 28, 28, 28)
+	glow:SetScale(0.5)
+	glow:SetAllPoints(all.open)
+
+	local tray = CreateFrame("Frame", nil, clip)
+	tray:SetAllPoints(points)
+	tray:SetFrameLevel(all:GetFrameLevel() + 1)
+	Style.Tray(tray)
+	local bar = CreateFrame("Frame", nil, tray)
+	bar:SetPoint("TOPLEFT", Look.border, -Look.border)
+	bar:SetPoint("BOTTOMRIGHT", -Look.border, Look.border)
+	local empty = Style.Texture(bar, "BACKGROUND")
+	empty:SetVertexColor(unpack(look.empty))
+	empty:SetAllPoints()
+	points.gates = { first, all }
+	-- The points lean, and meet under the gaps, whose picture has the smooth edges.
 	for i = 1, COMBO_MAX do
-		self.pips[i]:SetValue(points, ThePod.HasMotion() and Enum.StatusBarInterpolation.ExponentialEaseOut or Enum.StatusBarInterpolation.Immediate)
+		local gate = Gate(bar, i)
+		gate:SetFrameLevel(bar:GetFrameLevel() + 1)
+		gate.piece = Style.Texture(gate, "ARTWORK")
+		gate.piece:SetAllPoints(gate.open)
+		Gradient(gate.piece, look.some)
+		points[i] = gate
+		table.insert(points.gates, gate)
 	end
+	local five = Gate(bar, COMBO_MAX)
+	five:SetAllPoints(bar)
+	five:SetFrameLevel(bar:GetFrameLevel() + 2)
+	local gold = Style.Texture(five, "ARTWORK")
+	gold:SetAllPoints(five.open)
+	Gradient(gold, look.all)
+	table.insert(points.gates, five)
+	local over = CreateFrame("Frame", nil, bar)
+	over:SetAllPoints()
+	over:SetFrameLevel(bar:GetFrameLevel() + 3)
+	points.gaps = {}
+	for i = 1, COMBO_MAX - 1 do
+		points.gaps[i] = Style.Texture(over, "ARTWORK", "gap", "black")
+	end
+	Style.Sliced(over, "BORDER", "corners", "black")
+
+	-- The cast bar stands below this one: under the frame without points, and under the points with them.
+	points.low = Gate(content, 1)
+	points.low:SetOrientation("VERTICAL")
+	points.low:SetReverseFill(true)
+	table.insert(points.gates, points.low)
+
+	function points:Layout(width)
+		local border, height, gap = Look.border, look.height, look.gap
+		self:SetSize(width, height + 2 * border)
+		local inner, lean = width - 2 * border, Look.lean * height
+		local piece = (inner - (COMBO_MAX - 1) * gap) / COMBO_MAX
+		for i = 1, COMBO_MAX do
+			local from, to = i == 1 and 0 or (i - 1) * (piece + gap) - gap / 2, i == COMBO_MAX and inner or i * (piece + gap) - gap / 2
+			self[i]:SetPoint("TOPLEFT", bar, from, 0)
+			self[i]:SetSize(to - from, height)
+			local left, right = i == 1 and 0 or lean / 2, i == COMBO_MAX and 0 or lean / 2
+			for corner, x in ipairs({ left, -left, right, -right }) do
+				self[i].piece:SetVertexOffset(corner, x, 0)
+			end
+			if self.gaps[i] then
+				self.gaps[i]:SetSize(gap + lean, height)
+				self.gaps[i]:SetPoint("CENTER", bar, "LEFT", to, 0)
+			end
+		end
+		self.low:SetSize(1, height + 2 * border + Look.frame.castGap)
+	end
+	return points
 end
 
 -- The numbers come and go with the mouse, unless they always or never show.
@@ -205,7 +304,7 @@ function Unit:Sample()
 	self:SetAlpha(1)
 end
 
---[[ Where everything is, from the sizes chosen. The portrait's middle is level with the health bar's; the bars start behind the
+--[[ Where everything is, from the sizes chosen. The portrait's middle is level with that of the bars; they start behind the
 	portrait and lean away from it at their end, and the power bar and the cast bar are tucked in under that. ]]
 function Unit:Layout()
 	local f, border, lean = Look.frame, Look.border, Look.lean
@@ -214,12 +313,12 @@ function Unit:Layout()
 	local across = border * math.sqrt(1 + lean * lean) -- a slanted border, measured straight across
 	local bodyHeight = health + (power > 0 and power + border or 0) + 2 * border
 	local disc = face and Look.frame.portrait + 2 * border or 0
-	local healthY = math.max(border + name + 2 * f.nameSpace, disc / 2 - health / 2, border)
+	local healthY = math.max(border + name + 2 * f.nameSpace, disc / 2 - bodyHeight / 2 + border)
 	local bodyY = healthY - border
-	local discY = healthY + health / 2 - disc / 2
+	local discY = bodyY + bodyHeight / 2 - disc / 2
 	local radius, orbit = disc / 2, disc / 2 + f.out
 	local low = bodyY + bodyHeight
-	local at = { disc = disc, discY = discY, orbit = orbit, middle = healthY + health / 2 }
+	local at = { disc = disc, discY = discY, orbit = orbit, middle = bodyY + bodyHeight / 2 }
 	self.at = at
 
 	local bodyX = face and radius or f.level / 2
@@ -268,15 +367,17 @@ function Unit:Layout()
 
 	self.name:SetShown(self:Get("name") == true)
 	self:At(self.name, at.nameX, at.nameY - 1)
-	local pips = self.pips and self:Get("combo") and COMBO_MAX * (Look.combo.width + Look.combo.gap) or 0
-	self.name:SetWidth(width - at.nameX - pips - f.nameSpace)
-	if self.pips then
-		self.pips:SetShown(pips > 0)
-		self:At(self.pips, width - pips - border, at.nameY + name / 2 - Look.combo.height / 2)
-	end
+	self.name:SetWidth(width - at.nameX - f.nameSpace)
 
 	local castWidth = width - lean * bodyHeight - castX
 	self:At(self.cast, castX, low + f.castGap)
+	if self.points then -- in the cast bar's place, which hangs on their lower end
+		self:At(self.points, castX, low + f.castGap)
+		self.points:Layout(castWidth)
+		self:At(self.points.low, castX, low + f.castGap)
+		self.cast:ClearAllPoints()
+		self.cast:SetPoint("TOPLEFT", self.points.low.open, "BOTTOMLEFT")
+	end
 	self.cast:Layout(castWidth - 2 * border, f.cast, border, f.castPad)
 	self:SetSize(width, tall)
 	return width, low + f.castGap + f.cast + 2 * border -- the cast bar's room is kept, so nothing moves
@@ -354,17 +455,7 @@ local function New(part, sample)
 	Units.Mark(frame.circles.leader.mark, { "leader", "mark" })
 
 	if part.key == "player" and HAS_COMBO then
-		local size = Look.combo
-		frame.pips = CreateFrame("Frame", nil, over)
-		frame.pips:SetSize(COMBO_MAX * (size.width + size.gap) - size.gap, size.height)
-		for i = 1, COMBO_MAX do
-			local pip = Style.Bar(frame.pips)
-			pip:SetSize(size.width, size.height)
-			pip:SetPoint("LEFT", (i - 1) * (size.width + size.gap), 0)
-			pip:SetMinMaxValues(i - 1, i)
-			pip:SetStatusBarColor(unpack(Look.Colour("proc")))
-			frame.pips[i] = pip
-		end
+		frame.points = NewPoints(content)
 	end
 
 	frame.cast = UI.Cast.New(content, { corner = "panel", flip = flip })

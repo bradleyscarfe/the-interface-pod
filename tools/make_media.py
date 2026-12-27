@@ -140,10 +140,10 @@ def end(name, size, high, corner, left=False):
     polygon(name, *size, ((wide, high), [(-50, 0), (wide, 0), (wide - cut, high), (-50, high)]), corner, left=left)
 
 
-end("BodyEnd", (64, 64), 60, 6)  # behind the player's bars
+end("BodyEnd", (64, 64), 56, 6)  # behind the player's bars
 end("PlateEnd", (32, 32), 16, 4)  # behind a nameplate's bar
 # What cuts a bar to its shape: the health bar, and the power bar and a nameplate's bar.
-end("ThickMask", (32, 64), 36, 2, True)
+end("ThickMask", (32, 64), 32, 2, True)
 end("ThinMask", (16, 16), 12, 2, True)
 
 # Black around round corners of 2 (at 0.375), to lie on something square.
@@ -153,6 +153,13 @@ save("Corners", Image.eval(corners, lambda a: 255 - a))
 rounded("SlotLine", 2 / 0.375, 2 / 0.375)
 # A glow of 8 around something with square corners; it lies 8 further out on each side and is empty in the middle.
 shades("Glow", 64, 64, lambda x, y: (255, 0 if max(abs(x - 0.5), abs(y - 0.5)) < 0.5 - 21 / 64 else max(0, 1 - math.hypot(max(0, 21 - 64 * min(x, 1 - x)), max(0, 21 - 64 * min(y, 1 - y))) / 21) ** 2))
+# The same around something with a corner of 6, which lies on its middle. Drawn at half its size.
+shades("Halo", 64, 64, lambda x, y: (255, max(0, 1 - max(0, math.hypot(max(0, 28 - 64 * min(x, 1 - x)), max(0, 28 - 64 * min(y, 1 - y))) - 12) / 16) ** 2))
+# Between two combo points: 3 wide and 8 high, and leaning.
+wide = 3 + 8 * LEAN
+large = Image.new("L", (32 * OVER, 32 * OVER), 0)
+ImageDraw.Draw(large).polygon([(n * 32 * OVER / wide, m * 32 * OVER) for n, m in ((8 * LEAN, 0), (wide, 0), (3, 1), (0, 1))], fill=255)
+save("Gap", large.resize((32, 32), Image.BOX))
 corner = Image.new("L", (16 * OVER, 16 * OVER), 0)
 ImageDraw.Draw(corner).polygon([(0, 0), (16 * OVER, 0), (16 * OVER, 16 * OVER)], fill=255)
 save("Corner", corner.resize((16, 16), Image.BOX))
@@ -170,7 +177,7 @@ def ring(x, y):
 
 def face(x, y):
     far = in_circle(x, y)
-    return 0, 0 if far > 1 else ramp(far, (0, 0), (1 - 4 / 32, 0), (1 - 2 / 32, 0.28), (1, 0.8))
+    return 0, 0 if far > 1 else ramp(far, (0, 0), (1 - 4 / 40, 0), (1 - 2 / 40, 0.28), (1, 0.8))
 
 
 shades("RingShade", 128, 128, ring)

@@ -34,8 +34,8 @@ function Parts.New(key)
 end
 
 -- The part's background: behind the holder, or behind a frame in it. Shown by its "Background" setting.
-function Part:Panel(parent, around, colour)
-	self.panel = UI.Style.Panel(parent or self.holder, around, colour)
+function Part:Panel(parent, around)
+	self.panel = UI.Style.Panel(parent or self.holder, around)
 	return self.panel
 end
 

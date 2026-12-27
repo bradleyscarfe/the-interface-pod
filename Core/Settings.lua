@@ -36,13 +36,13 @@ Settings.WHOLE = { key = "hud", name = "Whole HUD", options = {
 } }
 
 Settings.PARTS = {
-	{ key = "player", name = "Player", on = true, pixels = true, point = "BOTTOM", x = -314, y = 312, options = {
-		show(FIGHT), slider("width", "Width", 288, 220, 480, 4), slider("health", "Health height", 36, 20, 60, 2), slider("power", "Power height", 12, 0, 24, 2),
+	{ key = "player", name = "Player", on = true, pixels = true, point = "BOTTOM", x = -314, y = 316, options = {
+		show(FIGHT), slider("width", "Width", 288, 220, 480, 4), slider("health", "Health height", 32, 20, 60, 2), slider("power", "Power height", 12, 0, 24, 2),
 		numbers(), switch("portrait", "Portrait", true), switch("name", "Name", true), switch("level", "Level", true), switch("cast", "Cast bar", true), switch("combo", "Combo points", true) } },
-	{ key = "target", name = "Target", on = true, pixels = true, point = "BOTTOM", x = 314, y = 312, options = {
-		show(ALWAYS), slider("width", "Width", 288, 220, 480, 4), slider("health", "Health height", 36, 20, 60, 2), slider("power", "Power height", 12, 0, 24, 2),
+	{ key = "target", name = "Target", on = true, pixels = true, point = "BOTTOM", x = 314, y = 316, options = {
+		show(ALWAYS), slider("width", "Width", 288, 220, 480, 4), slider("health", "Health height", 32, 20, 60, 2), slider("power", "Power height", 12, 0, 24, 2),
 		numbers(), switch("portrait", "Portrait", true), switch("name", "Name", true), switch("level", "Level", true), switch("cast", "Cast bar", true), switch("dragon", "Dragon for elites", true),
-		switch("debuffs", "Debuffs", true), switch("mine", "Only my debuffs", false), switch("buffs", "Buffs", true), slider("icon", "Buff size", 24, 16, 40, 2) } },
+		switch("debuffs", "Debuffs", true), switch("mine", "Only my debuffs", false), switch("buffs", "Buffs", true), slider("icon", "Buff size", 32, 16, 48, 2) } },
 	{ key = "targettarget", name = "Target's target", on = true, point = "TOPLEFT", x = 600, y = -24, options = {
 		show(ALWAYS), slider("width", "Width", 160, 100, 320, 4), slider("health", "Health height", 8, 4, 40, 2), number("percent"), switch("classColour", "Class colour", true), PANEL } },
 	{ key = "focus", name = "Focus", on = true, point = "TOPLEFT", x = 600, y = -76, options = {
@@ -53,9 +53,9 @@ Settings.PARTS = {
 	{ key = "party", name = "Party", on = true, point = "TOPLEFT", x = 24, y = -362, options = {
 		show(ALWAYS), slider("width", "Width", 200, 100, 360, 4), slider("health", "Health height", 8, 4, 48, 2), slider("power", "Power height", 4, 0, 24, 2), number("percent"),
 		switch("classColour", "Class colour", true), switch("debuffs", "Debuffs", true), slider("icon", "Debuff size", 24, 16, 40, 2), PANEL } },
-	{ key = "auras", name = "Buffs and debuffs", on = true, point = "TOPLEFT", x = 24, y = -116, options = {
-		show(ALWAYS), switch("buffs", "Buffs", true), switch("debuffs", "Debuffs", true), slider("icon", "Icon size", 40, 20, 56, 2), slider("perRow", "Icons in a row", 6, 4, 20),
-		slider("rows", "Rows of buffs", 2, 1, 4), switch("time", "Time left", true) } },
+	{ key = "auras", name = "Buffs and debuffs", on = true, pixels = true, point = "TOPRIGHT", x = -296, y = -42, options = {
+		show(ALWAYS), switch("buffs", "Buffs", true), switch("debuffs", "Debuffs", true), slider("icon", "Icon size", 32, 16, 56, 2), slider("perRow", "Icons in a row", 10, 3, 20),
+		switch("time", "Time left", true) } },
 	{ key = "bars", name = "Action bars 1 and 2", on = true, pixels = true, point = "BOTTOM", x = 0, y = 24, options = slots(FIGHT, 40, 12) },
 	{ key = "barleft", name = "Action bar 3", on = true, pixels = true, point = "BOTTOM", x = -416, y = 24, options = slots(HOVER, 40, 6) },
 	{ key = "barright", name = "Action bar 4", on = true, pixels = true, point = "BOTTOM", x = 416, y = 24, options = slots(HOVER, 40, 6) },
@@ -94,14 +94,19 @@ function Settings.Load()
 	TheInterfacePodDB.parts = type(TheInterfacePodDB.parts) == "table" and TheInterfacePodDB.parts or {}
 	saved = TheInterfacePodDB.parts
 	-- The second version has other sizes and places for the parts that were redrawn: what was chosen for the old ones doesn't fit.
-	if TheInterfacePodDB.version ~= 2 then
+	local version = tonumber(TheInterfacePodDB.version) or 1
+	if version < 2 then
 		for key in pairs(saved) do
 			if not parts[key] or parts[key].pixels or key == "plates" then
 				saved[key] = nil
 			end
 		end
-		TheInterfacePodDB.version = 2
 	end
+	-- The third moved your buffs beside the map.
+	if version < 3 then
+		saved.auras = nil
+	end
+	TheInterfacePodDB.version = 3
 	-- These two are The Pod's now, for all of the addons. What was chosen here goes on there.
 	local hud = saved.hud or {}
 	ThePod.AdoptSettings({ theme = hud.light and "light" or nil, motion = hud.motion })

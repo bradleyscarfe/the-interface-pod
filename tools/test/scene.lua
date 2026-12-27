@@ -1,14 +1,19 @@
 --[[
 What preview.py paints: the HUD as on the page "Together" of its design.
 
-"fight": you, a target and three nameplates, both casting; "rest": nothing going on; "bars": every action bar;
+"fight": you, a target and three nameplates, both casting; "fight:3": the same as a rogue with so many combo points; "rest": nothing going on; "bars": every action bar;
 "chat": the mouse on the chat and
 something being typed; "scrolled": the chat scrolled back; "edit" and "edit:<part>": move mode, on a part's page.
 ]]
 return function(game, scene)
 	local units = game.units
 	units.player = { name = "Zanju", class = "HUNTER", player = true, level = 52, health = 2684, max = 3312, power = 1640, powerMax = 2480, powerType = "MANA", at = { 0, 0 },
-		buffs = { { time = "28m", icon = 1 }, { time = "4m", icon = 2 }, { time = "1h", icon = 3 } }, debuffs = {} }
+		buffs = { { time = "28m", icon = 1 }, { time = "12m", icon = 2 }, { time = "8m", count = 3, icon = 3 }, { time = "58", icon = 4 }, { time = "14", icon = 5 }, { icon = 6 }, { icon = 7 } },
+		debuffs = { { time = "12", count = 2, kind = "Curse", icon = 8 }, { time = "14", kind = "Poison", icon = 9 }, { time = "9", kind = "Magic", icon = 10 } } }
+	game.combo = tonumber(scene:match("^fight:(%d)"))
+	if game.combo then
+		units.player.class, units.player.powerType, units.player.power, units.player.powerMax = "ROGUE", "ENERGY", 64, 100
+	end
 	for i = 1, 36 do
 		if i ~= 11 and i ~= 23 then
 			game.actions[i] = { usable = i ~= 6 and i ~= 7, noPower = i == 6 }

@@ -65,14 +65,12 @@ function Style.Pill(parent, layer, colour, height)
 	return texture
 end
 
--- colour: a dark one for a part that is the same in the light and the dark design.
-function Style.Panel(parent, around, colour)
+function Style.Panel(parent, around)
 	local panel = CreateFrame("Frame", nil, parent)
 	panel:SetFrameLevel(parent:GetFrameLevel())
 	panel:SetAllPoints(around or parent)
-	panel.colour = colour or "surface"
-	panel.fill = Style.Sliced(panel, "BACKGROUND", "panel", panel.colour, -8)
-	panel.edge = Style.Sliced(panel, "BACKGROUND", "edge", colour and "darkEdge" or "edge", -7)
+	panel.fill = Style.Sliced(panel, "BACKGROUND", "panel", "surface", -8)
+	panel.edge = Style.Sliced(panel, "BACKGROUND", "edge", "edge", -7)
 	panels[#panels + 1] = panel
 	return panel
 end
@@ -479,7 +477,7 @@ UI.RegisterMessage("SETTINGS", function(_, part)
 		Style.Colour(region, how[1], how[2])
 	end
 	for _, panel in ipairs(panels) do
-		Look.Set(panel.fill, panel.colour, panel.solid or UI.Settings.Get("hud", "glass") / 100)
+		Look.Set(panel.fill, "surface", panel.solid or UI.Settings.Get("hud", "glass") / 100)
 		panel.edge:SetAlpha(panel.solid or Style.PanelsOn() and 1 or 0)
 	end
 end)

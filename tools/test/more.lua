@@ -39,15 +39,24 @@ return function(game)
 		table.insert(self._.masks, mask)
 	end, "Texture")
 	method("RemoveMaskTexture", function(self) self._.masks = nil end, "Texture")
+	method("SetGradient", function(self, way, low, high)
+		assert(way == "VERTICAL")
+		self._.gradient = { { low:GetRGB() }, { high:GetRGB() } }
+	end, "Texture")
+	method("SetOrientation", function(self, way) self._.upright = way == "VERTICAL" end, "StatusBar")
 	method("SetReverseFill", function(self, on) self._.reverse = on end, "StatusBar")
 	method("SetCountdownFormatter", function(self, formatter) assert(formatter.points) end, "Cooldown")
 	method("SetSwipeColor", function(self, ...) self._.tint = { ... } end, "Cooldown")
 
-	-- A bar can fill from its right.
+	-- A bar can fill from its right, and up or down.
 	local rect = game.rect
 	local function reversed(o, depth)
 		local bar = o ~= UIParent and o._.fillOf
-		if bar and bar._.reverse then
+		if bar and bar._.upright then
+			local x, y, w, h = reversed(bar, depth)
+			local share = bar:Share()
+			return x, bar._.reverse and y + h * (1 - share) or y, w, h * share
+		elseif bar and bar._.reverse then
 			local x, y, w, h = reversed(bar, depth)
 			local share = bar:Share()
 			return x + w * (1 - share), y, w * share, h
@@ -89,6 +98,8 @@ return function(game)
 		local unit = game.units[id]
 		return curve:Evaluate((unit.power or 0) / unit.powerMax)
 	end
+	function GetComboPoints() local points = game.combo or 0; return game.secret and hide(points) or points end
+	function UnitGUID(id) return id == "player" and "Player-1" or "Creature-1" end
 	function CreateUnitHealPredictionCalculator()
 		return { SetIncomingHealClampMode = noop, SetDamageAbsorbClampMode = noop, GetIncomingHeals = function(self) return hide(self.heal) end, GetDamageAbsorbs = function(self) return hide(self.shield) end }
 	end
@@ -168,6 +179,7 @@ return function(game)
 			table.insert(self.order2, key)
 		end
 		function frame:AddItemEnchantment(slot, options) assert(slot and options.initializeFrame) end
+		function frame:SetItemEnchantmentLayout(layout) assert(layout.elementWidth and layout.elementSpacing) end
 		function frame:SetUnit(unit) assert(type(unit) == "string"); if unit ~= self.unit then self.unit = unit; lay() end end
 		function frame:SetAuraGroupEnabled(key, on) assert(self.groups[key], key); self.groups[key].on = on; lay() end
 		function frame:SetAuraGroupMaxFrameCount(key, count) self.groups[key].options.maxFrameCount = count; lay() end
@@ -297,6 +309,16 @@ return function(game)
 		for i = 1, 12 do
 			local button = piece("Button", "MultiCastActionButton" .. i, bar)
 			button._.shown = i <= 4
+		end
+
+		-- The box to type in colours itself for the channel.
+		for i = 1, Constants.ChatFrameConstants.MaxChatWindows do
+			local box = _G["ChatFrame" .. i .. "EditBox"]
+			for _, name in ipairs({ "Header", "HeaderSuffix" }) do
+				_G[box:GetName() .. name] = box:CreateFontString()
+			end
+			function box:GetChatType() return self.channel or "SAY" end
+			function box:UpdateHeader() self:SetTextColor(0.5, 0.5, 0.5) end
 		end
 
 		GENERAL_CHAT_DOCK = CreateFrame("Frame", "GeneralDockManager", UIParent)

@@ -287,8 +287,10 @@ local function New(base)
 	plate.auras = UI.Auras.New(bars, "none", { { key = "mine", filter = "HARMFUL|PLAYER", max = 6 }, { key = "rest", filter = "HARMFUL|PLAYER|!CROWD_CONTROL", max = 6 } }, { base = 24, gap = look.gap, plate = true })
 	plate.control = UI.Auras.New(bars, "none", { { key = "control", filter = "HARMFUL|CROWD_CONTROL", max = 2 } }, { base = 24, gap = look.gap, plate = true })
 	plate.friend = Style.LitText(plate, "label", "lit", "CENTER")
-	plate.friend:SetPoint("BOTTOM", plate, "CENTER")
-	plate.role = Style.LitText(plate, "tiny", "lit", "CENTER")
+	-- A friend has no bar, but the game still keeps the room for one, with its debuffs and cast. The name goes to the lower edge
+	-- of that, right over the head: from the middle it would float far above it.
+	plate.friend:SetPoint("BOTTOM", base)
+	plate.role = Style.LitText(plate, "number", "lit", "CENTER")
 	plate.role:SetPoint("TOP", plate.friend, "BOTTOM", 0, -2)
 	plate:SetScript("OnEvent", OnEvent)
 	plates[base] = plate

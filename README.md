@@ -8,14 +8,14 @@ A clean, minimal replacement for the HUD in **World of Warcraft: Forever**: slan
 
 ## What's included
 
-- **Player and target**, with a round portrait whose ring says who someone is, slanted health and power bars, a cast bar, and a dragon around elites and rares. The numbers show with the mouse. Combo points show for rogues and druids
+- **Player and target**, with a round portrait whose ring says who someone is, slanted health and power bars, a cast bar, and a dragon around elites and rares. The numbers show with the mouse. Rogues and druids get a bar for combo points under it
 - **Target's target, focus and pet**, as small bars
 - **Party** frames with the debuffs you can remove, dimmed when someone is too far away
-- **Buffs and debuffs**, yours in rows of their own and your target's above its name
+- **Buffs and debuffs**, yours beside the map and your target's above its name
 - **Action bars** 1 to 8 and the pet, stance and totem bars: the game's own buttons on black trays, so your keys keep working. Icons turn red when the target is too far away, blue without enough power and grey when they can't be used
 - **Nameplates** for enemies, with your debuffs, crowd control, their casts, quest progress and, in a group, who is close to attacking you; and simple names over friends
 - **Map**, round, with the area, the time, your group in class colours, and small signs for mail, a queue or a dungeon
-- **Chat** with the time beside each message and a background that is there only for the mouse and while you type
+- **Chat** with the time beside each message, a background that is there only for the mouse and while you type, and a box to type in with a border in the channel's colour
 - **Experience**, or the reputation you follow at the highest level
 - **Menu and bag buttons** are hidden, as their keys do the same. You can have them back, for when the mouse is there
 

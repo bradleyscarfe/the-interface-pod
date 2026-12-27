@@ -1,6 +1,6 @@
 """Paints the HUD without the game, to look at: a picture of the whole screen, 3440 x 1440. Needs lua5.1, Pillow and numpy,
 and the-pod beside this repo (or THE_POD=<its folder>). Usage, from the repo's root:
-    python3 tools/test/preview.py out.png <fight|rest|bars|chat|scrolled|edit|edit:part> [left top width height, to cut out a piece]
+    python3 tools/test/preview.py out.png <fight|fight:3|rest|bars|chat|scrolled|edit|edit:part> [left top width height, to cut out a piece]
 What there is to see is in scene.lua. In front, SET="player.portrait=false" changes settings and THEME=light the design of
 the windows; BACK=<picture> puts one behind the HUD, and ART=<folder> has pictures for the icons (any names), map.png,
 player.png and target.png. Without them the game's pictures are coloured squares.
@@ -133,9 +133,10 @@ class Screen:
         if wide <= 0 or high <= 0:
             return
         lean = item.get("lean") or 0
+        corners, lean = (lean, max(map(abs, lean))) if isinstance(lean, list) else (None, lean)
         tint = np.array([*(item.get("tint") or (1, 1, 1)), 1][:4], np.float32)
         plain = "WHITE8X8" in item["picture"] or item.get("file", "").endswith("/White.tga")
-        if plain and not lean and not item.get("masks"):
+        if plain and not lean and not item.get("masks") and not item.get("gradient"):
             self.put(left, top, np.broadcast_to(tint, (high, wide, 4)), item)
             return
         picture = np.ones((8, 8, 4), np.float32) if plain else load(item["file"]) if "file" in item else theirs(item["picture"])
@@ -145,6 +146,11 @@ class Screen:
             u = nine(across, wide, picture.shape[1], item["slice"], item["scale"])
             v = nine(down, high, picture.shape[0], item["slice"], item["scale"])
             layer = sample(picture, u, v, False)
+        elif corners:  # each corner moved by itself: the upper and lower left, then the right ones
+            s = down / high
+            start, end = corners[0] * (1 - s) + corners[1] * s, wide + corners[2] * (1 - s) + corners[3] * s
+            layer = sample(picture, across / wide, s, False)
+            layer[..., 3] *= np.clip(across - start + 0.5, 0, 1) * np.clip(end - across + 0.5, 0, 1)
         elif item["tiled"]:
             from_ = lean * down / high  # how far the lower corners are moved
             layer = sample(picture, (across - from_) / picture.shape[1], down / picture.shape[0], True)
@@ -159,6 +165,9 @@ class Screen:
             v = (c[1] * (1 - s) + c[5] * s) * (1 - t) + (c[3] * (1 - s) + c[7] * s) * t
             share = max(abs(c[4] - c[0]), 1e-3), max(abs(c[3] - c[1]), 1e-3)
             layer = sample(smaller(picture, wide / share[0], high / share[1]), u, v, False)
+        if item.get("gradient"):
+            low, up = (np.array(c, np.float32) for c in item["gradient"])
+            layer[..., :3] *= up + (low - up) * (down / high)[..., None]
         if item.get("grey"):
             layer[..., :3] = layer[..., :3].mean(2, keepdims=True)
         for mask in item.get("masks", ()):  # beyond a mask there is nothing, or its edge goes on

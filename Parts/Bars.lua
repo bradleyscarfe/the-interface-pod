@@ -98,7 +98,7 @@ local function DressCooldown(cooldown)
 	hooksecurefunc(cooldown, "SetSwipeColor", Shade)
 	cooldown:SetEdgeTexture("Interface\\Cooldown\\UI-HUD-ActionBar-SecondaryCooldown", 1, 1, 1, 0.6)
 	cooldown:SetDrawEdge(true)
-	Style.Font(cooldown:GetCountdownFontString(), "tiny", "OUTLINE")
+	Style.Font(cooldown:GetCountdownFontString(), "number", "OUTLINE")
 	cooldown:SetCountdownFormatter(UI.Auras.ShortTime())
 end
 
@@ -381,7 +381,7 @@ local function TotemBar()
 		down:SetAllPoints(slot)
 		down:SetFrameLevel(slot:GetFrameLevel() + 20)
 		Line(down:CreateTexture(nil, "ARTWORK"))
-		local time = Style.LitText(down, "tiny", "lit", "CENTER")
+		local time = Style.LitText(down, "number", "lit", "CENTER")
 		time:SetPoint("CENTER")
 		down:SetAlpha(0)
 		slot.down = down

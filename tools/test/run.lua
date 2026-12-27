@@ -49,13 +49,14 @@ local function at(o, x, y, w, h, what)
 	local a, b, c, d = pixels(o)
 	check(math.abs(a - x) < 0.6 and math.abs(b - y) < 0.6 and math.abs(c - w) < 0.6 and math.abs(d - h) < 0.6, ("%s is at %.1f %.1f, %.1f x %.1f"):format(what, a, b, c, d))
 end
-at(parts.player.holder, 1262, 1010, 288, 118, "the player's frame")
-at(parts.target.holder, 1890, 1010, 288, 118, "the target's frame")
-at(units.player.disc, 1262, 1014, 80, 80, "the player's portrait")
-at(units.player.health, 1322, 1036, 221, 36, "the player's health")
+at(parts.player.holder, 1262, 1010, 288, 114, "the player's frame")
+at(parts.target.holder, 1890, 1010, 288, 114, "the target's frame")
+at(units.player.disc, 1262, 1012, 96, 96, "the player's portrait")
+at(units.player.health, 1350, 1036, 193, 32, "the player's health")
 at(parts.bars.holder, 1454, 1324, 532, 92, "the action bars")
 at(parts.map.holder, 3160, 24, 256, 292, "the map")
-at(parts.chat.panel, 24, 1148, 480, 228, "the chat")
+at(parts.auras.holder, 3144 - 356, 42, 356, 108, "your buffs")
+at(parts.chat.back, 24, 1148, 480, 228, "the chat")
 at(ChatFrame1, 32, 1184, 464, 184, "the chat's words")
 check(parts.player.holder:GetAlpha() == 0, "the player's frame shows with nothing to do")
 check(MainActionBar.EndCaps:GetAlpha() == 0, "the gryphons show")
@@ -99,6 +100,12 @@ for _, secret in ipairs({ false, true }) do
 	check(near(ours.health:Share(), 0.62) and near((select(3, game.rect(ours.body))) * 1.2, 160), "a nameplate's size")
 	game.units.nameplate2 = { name = "Innkeeper", role = "Innkeeper", health = 1, max = 1 }
 	game.plate("nameplate2", -200, 200)
+	for _, o in ipairs(game.made) do
+		if o.isFriend and o:IsVisible() then
+			local _, y = game.rect(o.friend)
+			check(near(y, (select(2, game.rect(o.base)))) and o.role._.words == "<Innkeeper>", "a friend's name isn't at the lower edge of the game's plate")
+		end
+	end
 	game.fight(true)
 	enemy.health = 200
 	game.combo = 4
@@ -121,6 +128,23 @@ for _, secret in ipairs({ false, true }) do
 		check(cast:IsVisible(), "a cast bar gone at once")
 		game.tick(1)
 		check(not cast:IsVisible(), "a cast bar that stays")
+	end
+	-- Your own cast: red when somebody interrupted it, also when the game says it failed first; grey and gone sooner when it failed by itself.
+	local cast = units.player.cast
+	for _, how in ipairs({ { nil, "locked", "Failed" }, { game.hide("Creature-1"), "stopped", "Interrupted" }, { "Creature-1", "stopped", "Interrupted", true }, { "Player-1", "locked", "Failed" } }) do
+		game.units.player.cast = { name = "Shadow Bolt", whole = 3, left = 1.4 }
+		game.fire("UNIT_SPELLCAST_START", "player")
+		game.tick(0.5)
+		game.units.player.cast = nil
+		if how[4] then
+			game.fire("UNIT_SPELLCAST_FAILED", "player", "Cast-1", 1)
+		end
+		game.fire("UNIT_SPELLCAST_INTERRUPTED", "player", "Cast-1", 1, how[1])
+		game.fire("UNIT_SPELLCAST_STOP", "player", "Cast-1", 1)
+		check(cast.name._.words == how[3] and cast.why.colours == how[2], "a cast that ended as " .. how[3])
+		game.tick(0.27)
+		check(cast:IsVisible() == (how[3] ~= "Failed"), "how long a cast stays that ended as " .. how[3])
+		game.tick(1)
 	end
 	S.Set("player", "width", 320)
 	check(near((select(3, game.rect(units.player))) * 1.2, 288), "a frame changed its size in a fight")
@@ -201,6 +225,17 @@ do
 end
 MultiCastActionBarFrame:Hide()
 
+-- The box to type in has the channel's colour around it, and white words.
+do
+	local box, white, coloured = ChatFrame1EditBox, UI.Look.Colour("lit"), nil
+	box.channel = "GUILD"
+	box:UpdateHeader()
+	for _, o in ipairs(game.made) do
+		coloured = coloured or o._.kind == "Texture" and tostring(o._.picture):find("Outline") and near(o._.tint[2], UI.Look.message.GUILD[2]) and o._.tint[1] == UI.Look.message.GUILD[1]
+	end
+	check(coloured and box._.tint[1] == white[1], "the box to type in doesn't follow the channel")
+end
+
 -- The side bars: 5 and 6 on the right, 7 and 8 on the left, the first of each at the screen's edge.
 for _, bar in ipairs({ MultiBarLeft, MultiBar5, MultiBar6, MultiBar7 }) do
 	bar:Show()
@@ -218,7 +253,7 @@ ChatFrame1EditBox._.scripts.OnEditFocusGained(ChatFrame1EditBox)
 game.tick(0.5)
 ChatFrame1EditBox._.scripts.OnEditFocusLost(ChatFrame1EditBox)
 game.tick(40)
-check(parts.chat.panel:GetAlpha() == 0, "the chat's background stays")
+check(parts.chat.back:GetAlpha() == 0, "the chat's background stays")
 check(GetCVar("showTimestamps") == "none", "the game writes the time as well")
 local function said(words)
 	for _, o in ipairs(game.made) do
@@ -235,7 +270,7 @@ check(said("|cffdcb38cMorrag|r: hello"):GetAlpha() < 0.5, "a new message doesn't
 game.tick(1)
 local hello = said("|cffdcb38cMorrag|r: hello")
 check(hello:GetAlpha() > 0.99 and near(hello._.tint[2], UI.Look.message.GUILD[2]), "a message's colour")
-check(parts.chat.panel:GetAlpha() == 0, "a message brings the chat's background back")
+check(parts.chat.back:GetAlpha() == 0, "a message brings the chat's background back")
 ChatFrame1:AddMessage(game.hide("Someone: something hidden"), 1, 1, 1, ChatTypeInfo.SAY.id)
 for i = 1, 20 do
 	ChatFrame1:AddMessage("line " .. i, 1, 1, 1, ChatTypeInfo.SYSTEM.id)
@@ -398,5 +433,27 @@ PetActionBar:Show()
 UI.Parts.Apply("smallbar")
 check(#UI.Parts.all.smallbar.bars == 2 and PetActionBar.actionButtons[1].slot and UI.Parts.all.smallbar.backs[1]:IsShown(), "a hunter has no pet bar of ours")
 check(MainActionBar.EndCaps:GetAlpha() == 0, "a hunter still has the gryphons")
+
+-- A rogue's combo points: none without one, and the cast bar makes room for them. The game may hide how many there are.
+game = dofile(POD .. "/tools/test/game.lua")
+dofile("tools/test/more.lua")(game)
+game.units.player = { name = "Zanju", class = "ROGUE", player = true, level = 52, health = 1, max = 2, power = 1, powerMax = 2, powerType = "ENERGY", at = { 0, 0 } }
+game.load("ThePod", POD)
+UI = game.load("TheInterfacePod", ".")
+game.login()
+local rogue = UI.Units.frames.player
+for _, secret in ipairs({ false, true }) do
+	game.secret = secret
+	for _, step in ipairs({ { 0, 1092 }, { 3, 1112 }, { 5, 1112 }, { 0, 1092 } }) do
+		game.combo = step[1]
+		game.fire("UNIT_POWER_FREQUENT", "player")
+		game.tick(0.1)
+		at(rogue.cast, 1352.99, step[2], 164.68, 32, "the cast bar with " .. step[1] .. " combo points")
+		for i = 1, 5 do
+			check(rogue.points[i]:Share() == (i <= step[1] and 1 or 0), "combo point " .. i .. " of " .. step[1])
+		end
+	end
+end
+at(rogue.points, 1352.99, 1092, 164.68, 16, "the combo points")
 
 print("All good: " .. checks .. " checks, " .. #game.made .. " frames, pictures and texts")

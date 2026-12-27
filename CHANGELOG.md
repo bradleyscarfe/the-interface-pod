@@ -12,6 +12,7 @@
   - Your buffs and debuffs are beside the map, in rows of ten, the debuffs below the buffs.
   - Nameplates are slanted too. Your target has a light blue border. New: crowd control, quest progress and threat in a group. The names of friends stand right over their heads.
   - Action bars are on black trays. Bars 5 and 6 are on the right side of the screen and 7 and 8 on the left. New: a totem bar, and colours for too far away, not enough power and not usable.
+  - The spells that open from a slot (portals, pets and the like) look like the bars and are as large as their slots. They open away from the edge of the screen, and their bar stays while the mouse is on them.
   - The map is round, with small signs on its edge for mail, a queue and a dungeon, and your group in class colours. The square map and the coordinates are gone. The calendar opens with a right-click on the clock.
   - Each chat message has its time beside it. The black background and the tabs show only for the mouse and while you type. They fade in, and out again 5 seconds later. The border of the box you type in has the channel's colour.
   - Numbers and other small words in Roboto Mono have a thin shadow instead of an outline, and cleaner edges.

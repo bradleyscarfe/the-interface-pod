@@ -198,6 +198,8 @@ return function(game)
 		end
 	end
 
+	function tContains(list, item) for _, one in pairs(list) do if one == item then return true end end return false end
+
 	-- Places, groups and quests ----------------------------------------------------------------------------------------
 
 	function GetZonePVPInfo() return "friendly" end
@@ -232,6 +234,7 @@ return function(game)
 
 	-- Without a totem there the game may answer nothing at all, as it does for most classes.
 	game.totems = {}
+	game.flyout = { { id = 1 }, { id = 2, count = 5 }, { id = 3, noPower = true }, { id = 4 } }
 	function GetTotemInfo(slot) if game.totems[slot] then return hide(true) end end
 	function GetTotemDuration(slot) return game.totems[slot] and { text = game.totems[slot] } end
 	function MultiCastSummonSpellButton_Update() end
@@ -316,6 +319,124 @@ return function(game)
 		for i = 1, 12 do
 			local button = piece("Button", "MultiCastActionButton" .. i, bar)
 			button._.shown = i <= 4
+		end
+
+		-- A slot with a flyout opens the one there is; it makes its buttons when it needs them. ------------------------------
+
+		local function picture(owner, name)
+			owner[name] = owner:CreateTexture()
+			owner[name]._.shown = name == "icon"
+			return owner[name]
+		end
+		for _, name in ipairs({ "MainActionBar", "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarRight", "MultiBarLeft", "MultiBar5", "MultiBar6", "MultiBar7" }) do
+			for _, slot in ipairs(_G[name].actionButtons) do
+				picture(slot, "Arrow")
+				picture(slot, "BorderShadow")
+				slot.UpdateArrowShown, slot.UpdateArrowPosition = noop, noop
+				function slot:HasPopup() return self.popup ~= nil end
+				function slot:IsPopupOpen() return self.popup and self.popup.flyoutButton == self or false end
+				function slot:GetPopupDirection() return self.way or "DOWN" end
+				local set = slot.SetAttribute
+				function slot:SetAttribute(key, value)
+					set(self, key, value)
+					if key == "flyoutDirection" then
+						self.way = value
+						self:UpdateArrowPosition()
+					end
+				end
+				-- What a click does.
+				function slot:TogglePopup()
+					if self:IsPopupOpen() then
+						SpellFlyout._.shown = false -- with the game's own rights, so in a fight too
+						SpellFlyout._.scripts.OnHide(SpellFlyout)
+						SpellFlyout.flyoutButton = nil
+					else
+						SpellFlyout:AttachToButton(self)
+					end
+					self:UpdateArrowPosition()
+				end
+			end
+		end
+		local flyout = CreateFrame("Frame", "SpellFlyout", UIParent, "SecureFrameTemplate")
+		flyout._.shown, flyout.buttons, flyout.Background = false, {}, CreateFrame("Frame", nil, flyout)
+		flyout:SetFrameStrata("DIALOG")
+		flyout.Background:SetAllPoints()
+		for _, name in ipairs({ "Start", "End", "HorizontalMiddle", "VerticalMiddle" }) do
+			picture(flyout.Background, name):SetTexture("Interface\\Blizzard")
+		end
+		local PLACE = { UP = { "BOTTOM", "TOP", 0, 1 }, DOWN = { "TOP", "BOTTOM", 0, -1 }, LEFT = { "RIGHT", "LEFT", -1, 0 }, RIGHT = { "LEFT", "RIGHT", 1, 0 } }
+		-- The game does this with its own rights, so in a fight too.
+		function flyout:AttachToButton(slot)
+			local fighting, place, before = game.fighting, PLACE[slot:GetPopupDirection()], nil
+			game.fighting = false
+			self:SetParent(slot)
+			self:ClearAllPoints()
+			self:SetPoint(place[1], slot, place[2], -3 * place[3], -3 * place[4])
+			for i, spell in ipairs(game.flyout) do
+				local button = self.buttons[i]
+				if not button then
+					button = CreateFrame("Button", "SpellFlyoutPopupButton" .. i, self, "SecureActionButtonTemplate")
+					button:SetSize(30, 30)
+					for _, name in ipairs({ "icon", "NormalTexture", "PushedTexture", "HighlightTexture", "CheckedTexture", "Border", "BorderShadow", "NewActionTexture", "SpellHighlightTexture", "Flash" }) do
+						picture(button, name)
+					end
+					button.HighlightTexture._.layer = "HIGHLIGHT"
+					button.IconMask = button:CreateMaskTexture()
+					button.HotKey, button.Name, button.Count = button:CreateFontString(), button:CreateFontString(), button:CreateFontString()
+					button.cooldown, button.UpdateUsable = CreateFrame("Cooldown", nil, button), noop
+					self.buttons[i] = button
+				end
+				button.spellID, button.isActionBar = spell.id, true
+				button.icon:SetTexture("Interface\\Icons\\" .. spell.id)
+				button.Count:SetText(spell.count or "")
+				button:ClearAllPoints()
+				button:SetPoint(place[1], before or self, before and place[2] or place[1], (before and 4 or 9) * place[3], (before and 4 or 9) * place[4])
+				before = button
+			end
+			local long = #game.flyout * 34 + 4
+			self:SetSize(place[3] ~= 0 and long or 38, place[4] ~= 0 and long or 38)
+			self.flyoutButton = slot
+			self:Show()
+			game.fighting = fighting
+		end
+		C_Spell = { IsSpellUsable = function(id)
+			for _, spell in ipairs(game.flyout) do
+				if spell.id == id then
+					return not spell.noPower, spell.noPower or false
+				end
+			end
+		end }
+
+		-- The totem bar's own, older flyout.
+		local totems = CreateFrame("Frame", "MultiCastFlyoutFrame", bar)
+		totems._.shown, totems.buttons = false, {}
+		picture(totems, "top")
+		picture(totems, "middle")
+		for name, parent in pairs({ MultiCastFlyoutFrameCloseButton = totems, MultiCastFlyoutFrameOpenButton = bar }) do
+			local button = CreateFrame("Button", name, parent)
+			button:SetSize(28, 18)
+			local normal, light = button:CreateTexture(), button:CreateTexture(nil, "HIGHLIGHT")
+			function button:GetNormalTexture() return normal end
+			function button:GetHighlightTexture() return light end
+		end
+		MultiCastFlyoutFrameCloseButton:SetPoint("TOP")
+		MultiCastFlyoutFrameOpenButton._.shown = false
+		function MultiCastFlyoutFrame_ToggleFlyout(self, _, slot)
+			for i = 1, 4 do
+				local button = self.buttons[i] or CreateFrame("Button", "MultiCastFlyoutButton" .. i, self)
+				self.buttons[i] = button
+				button:SetSize(24, 24)
+				button:SetPoint("BOTTOM", 0, 4 + (i - 1) * 26)
+				button.spellId = i == 1 and 0 or i
+				if not button.icon then
+					picture(button, "icon"):SetTexture("Interface\\Icons\\" .. i)
+					local light = button:CreateTexture(nil, "HIGHLIGHT")
+					function button:GetHighlightTexture() return light end
+				end
+			end
+			self:SetSize(32, 4 + 4 * 26 + 18)
+			self:SetPoint("BOTTOM", slot, "TOP")
+			self:Show()
 		end
 
 		-- The box to type in colours itself for the channel.

@@ -329,8 +329,96 @@ S.Set("sideleft", "on", true)
 do
 	local five, six, seven, eight = pixels(MultiBarLeft.actionButtons[1]), pixels(MultiBar5.actionButtons[1]), pixels(MultiBar6.actionButtons[1]), pixels(MultiBar7.actionButtons[1])
 	check(near(five, 3440 - 24 - 4 - 36) and six < five and near(seven, 28) and eight > seven and eight < 200, "the side bars are on the wrong side")
+	check(MultiBarLeft.actionButtons[1].way == "LEFT" and MultiBar6.actionButtons[1].way == "RIGHT", "the side bars' flyouts open over the edge of the screen")
 end
 S.Reset()
+
+-- Flyouts: opened for the first time in a fight, when only their pictures can be changed. As large as the slots, on black, and
+-- the mouse on them keeps their own bar on the screen, and no other.
+do
+	local slot, other = MainActionBar.actionButtons[4], MultiBarRight.actionButtons[2]
+	check(slot.way == "UP" and other.way == "UP" and not slot.arrow:IsShown() and slot.Arrow:GetAlpha() == 0, "a slot without a flyout has an arrow")
+	slot.popup, other.popup = SpellFlyout, SpellFlyout
+	slot:UpdateArrowShown()
+	other:UpdateArrowShown()
+	check(slot.arrow:IsShown() and slot.arrow._.coord[2] == 0, "no arrow up on a slot with a flyout")
+	game.over = other
+	game.fight(true)
+	slot:TogglePopup()
+	check(slot.arrow._.coord[2] == 1, "the arrow of an open flyout doesn't point back")
+	local x, y, w = pixels(slot)
+	local first, last = SpellFlyout.buttons[1], SpellFlyout.buttons[4]
+	local a, b, c = pixels(first)
+	check(near(a, x) and near(c, w) and b + c < y, "the flyout's buttons aren't as large as the slots")
+	check(first.corners and first.NormalTexture:GetAlpha() == 0 and not SpellFlyout.Background.Start._.picture, "the flyout looks like the game's")
+	check(near(game.scaleOf(first.Count) * 1000, game.scaleOf(slot.Count) * 1000), "a flyout's numbers have another size than a slot's")
+	check(SpellFlyout.buttons[3].icon._.tint[1] == UI.Look.noPower[1] and first.icon._.tint[1] == 1, "the colour of a spell in a flyout without enough power")
+	local tray
+	for _, o in ipairs(game.made) do
+		tray = tray or o._.parent == SpellFlyout.Background and o._.picture and o
+	end
+	local left, top, wide, high = pixels(tray)
+	local _, high1 = pixels(last)
+	check(near(left, x - 4) and near(wide, w + 8) and near(top, high1 - 4) and near(top + high, b + c + 4), "the black around a flyout")
+	slot:TogglePopup()
+	game.fight(false)
+	check(not SpellFlyout:IsShown(), "the flyout stays open")
+
+	Target(nil)
+	game.over = SpellFlyout
+	game.tick(1)
+	check(MultiBarRight:GetAlpha() == 0 and MainActionBar:GetAlpha() == 0, "a closed flyout shows a bar")
+	game.over = parts.barright.holder
+	game.tick(1)
+	other:TogglePopup()
+	game.over = SpellFlyout
+	game.tick(1)
+	check(MultiBarRight:GetAlpha() == 1 and MultiBarBottomRight:GetAlpha() == 0 and MainActionBar:GetAlpha() == 0, "the mouse on a flyout doesn't keep its bar, or keeps another")
+	game.over = nil
+	game.tick(1)
+	check(MultiBarRight:GetAlpha() == 0, "a bar stays when the mouse leaves its flyout")
+	other:TogglePopup()
+
+	-- The bars 1 and 2 and the small bar above them show together.
+	slot:TogglePopup()
+	game.over = SpellFlyout
+	game.tick(1)
+	check(MainActionBar:GetAlpha() == 1 and PetActionBar:GetAlpha() == 1, "the small bar goes while the mouse is on a flyout of the bar under it")
+	slot:TogglePopup()
+	game.over = nil
+
+	-- A bar at the top of the screen opens its flyouts down.
+	S.Set("barright", "point", "TOP")
+	S.Set("barright", "y", -40)
+	check(other.way == "DOWN", "flyouts open over the top of the screen")
+	S.Reset("barright")
+	check(other.way == "UP", "flyouts keep the way of the bar's old place")
+
+	-- The spellbook has the same flyout, at the size it comes with.
+	local book = CreateFrame("Button", nil, UIParent)
+	book:SetPoint("CENTER")
+	book:SetSize(40, 40)
+	function book:GetPopupDirection() return "RIGHT" end
+	SpellFlyout:AttachToButton(book)
+	check(SpellFlyout:GetScale() == 1, "the spellbook's flyouts are as large as the action bars'")
+	SpellFlyout:Hide()
+	check(SpellFlyout:GetScale() == 1.5, "a flyout that a fight starts with has the spellbook's size")
+
+	-- The totem bar's own flyout.
+	MultiCastActionBarFrame:Show()
+	MultiCastFlyoutFrame_ToggleFlyout(MultiCastFlyoutFrame, "slot", MultiCastSlotButton2)
+	local _, _, totem = pixels(MultiCastFlyoutFrame.buttons[2])
+	local _, _, under = pixels(MultiCastSlotButton2)
+	check(near(totem, under) and not MultiCastFlyoutFrame.top._.picture and MultiCastFlyoutFrame.buttons[2].icon._.coord[1] == 0.08, "the totems to choose from: " .. totem .. " " .. under)
+	check(not MultiCastFlyoutFrame.buttons[1].icon._.coord, "the picture for no totem was cut")
+	game.over = MultiCastFlyoutFrame
+	game.tick(1)
+	check(MultiCastActionBarFrame:GetAlpha() == 1, "the totem bar goes while the mouse is on its flyout")
+	game.over = nil
+	MultiCastFlyoutFrame:Hide()
+	MultiCastActionBarFrame:Hide()
+	game.tick(1)
+end
 
 -- Chat.
 ChatFrame1EditBox._.scripts.OnEditFocusGained(ChatFrame1EditBox)

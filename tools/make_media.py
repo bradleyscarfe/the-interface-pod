@@ -3,15 +3,15 @@ Needs Pillow and cairosvg. Usage, from the repo's root: python3 tools/make_media
 
 The marks (leader, elite, boss, fight, resting, mail) and the dragons come from tools/art, drawn in the Designer project;
 the map's and nameplates' signs there are from Material Symbols. Shapes that are stretched keep a fixed corner, which
-Core/Look.lua and Core/Style.lua know the size of. Light and shadow (Sheen, IconSheen, RingShade ...) and the dragons are
-the only pictures with colours of their own.
+Core/Look.lua and Core/Style.lua know the size of. Light and shadow (Sheen, IconSheen, RingShade ...), the arrow and the dragons
+are the only pictures with colours of their own.
 """
 import io
 import math
 import pathlib
 
 import cairosvg
-from PIL import Image, ImageDraw, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OVER = 8  # shapes are drawn this much larger and shrunk, for smooth edges
@@ -182,6 +182,15 @@ save("Gap", large.resize((32, 32), Image.BOX))
 corner = Image.new("L", (16 * OVER, 16 * OVER), 0)
 ImageDraw.Draw(corner).polygon([(0, 0), (16 * OVER, 0), (16 * OVER, 16 * OVER)], fill=255)
 save("Corner", corner.resize((16, 16), Image.BOX))
+# The arrow of a slot that opens more spells: white, with a dark rim to stand out from any icon. It points up.
+points = [(16, 8), (28, 22), (4, 22)]
+arrow, rim = Image.new("L", (32 * OVER, 32 * OVER), 0), Image.new("L", (32 * OVER, 32 * OVER), 0)
+ImageDraw.Draw(arrow).polygon([(x * OVER, y * OVER) for x, y in points], fill=255)
+ImageDraw.Draw(rim).polygon([(x * OVER, y * OVER) for x, y in points], fill=255, outline=255, width=1)
+rim = rim.filter(ImageFilter.MaxFilter(4 * OVER + 1)).filter(ImageFilter.GaussianBlur(OVER))
+arrow, rim = arrow.resize((32, 32), Image.BOX), rim.resize((32, 32), Image.BOX)
+picture = Image.merge("RGBA", (arrow, arrow, arrow, ImageChops.lighter(arrow, rim)))
+picture.save(ROOT / "Media" / "Arrow.tga")
 
 
 # The ring around a portrait: light at the top, dark at the bottom; and the shadow inside the portrait's edge.

@@ -66,6 +66,8 @@ local function Wash(button)
 	local usable, noPower = true, false
 	if button.action and C_ActionBar.HasAction(button.action) then
 		usable, noPower = C_ActionBar.IsUsableAction(button.action)
+	elseif button.isActionBar and button.spellID then -- in a flyout
+		usable, noPower = C_Spell.IsSpellUsable(button.spellID)
 	end
 	local grey = not button.tooFar and not usable and not noPower
 	local colour = button.tooFar and Look.reaction.hostile or not usable and noPower and Look.noPower or grey and Look.unusable or Look.Colour("lit")
@@ -143,12 +145,15 @@ local function Empty(button, on)
 	Style.Texture(button.slot, "BACKGROUND", "emptySlot", nil, 2):SetAllPoints()
 end
 
-local function Skin(button)
+-- inFlyout: it is one of a flyout's, which are never empty.
+local function Skin(button, inFlyout)
 	if skinned[button] then
 		return
 	end
 	skinned[button] = true
-	Empty(button, button.container or button:GetParent())
+	if not inFlyout then
+		Empty(button, button.container or button:GetParent())
+	end
 	Undress(button)
 	if button.UpdateButtonArt then
 		hooksecurefunc(button, "UpdateButtonArt", Undress)
@@ -176,8 +181,10 @@ local function Skin(button)
 			Line(button[name], "proc")
 		end
 	end
-	if button.Border then
-		button.Border:SetAlpha(0)
+	for _, name in ipairs({ "Border", "BorderShadow" }) do
+		if button[name] then
+			button[name]:SetAlpha(0)
+		end
 	end
 	if button.Flash then
 		Cover(button.Flash, "white", "slotHover")
@@ -224,6 +231,8 @@ local function Skin(button)
 		hooksecurefunc(button, "UpdateUsable", Wash)
 	end
 end
+
+UI.Bars = { Skin = Skin, Wash = Wash }
 
 -- An empty slot shows its background only when empty slots are on; it still takes a spell that is dragged to it.
 local function Slots(part)

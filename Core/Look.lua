@@ -23,7 +23,7 @@ UI.Look = Look
 Look.picture = { bar = WHITE, white = WHITE, square = WHITE, round = MEDIA .. "Round" }
 for _, name in ipairs({ "Panel", "Edge", "Outline", "Small", "Pill", "Dash", "Leader", "Elite", "Boss", "Fight", "Resting", "Mail",
 	"Sheen", "IconSheen", "EmptySlot", "Press", "Fade", "Spark", "SparkSmall", "Slant", "Stripes", "StripesLeft", "BodyEnd", "PlateEnd", "ThickMask", "ThickMaskLeft", "ThinMask", "ThinMaskLeft",
-	"BodyEndSmall", "ThickMaskSmall", "ThickMaskSmallLeft", "ThinMaskSmall", "ThinMaskSmallLeft", "Corners", "SlotLine", "Glow", "Corner",
+	"BodyEndSmall", "ThickMaskSmall", "ThickMaskSmallLeft", "ThinMaskSmall", "ThinMaskSmallLeft", "Corners", "SlotLine", "Glow", "Corner", "Arrow",
 	"Disc", "Dot", "RingShade", "FaceShade", "FaceShadeSmall", "PlateRing", "DragonElite", "DragonRare", "DragonRareelite", "Halo", "Gap", "Queue", "Addons", "Tracking", "Quest", "Plus", "Minus", "Uneasy", "Unhappy" }) do
 	Look.picture[name:sub(1, 1):lower() .. name:sub(2)] = MEDIA .. name
 end
@@ -120,7 +120,7 @@ Look.frame = { border = Look.border, portrait = 88, ring = 4, shade = "faceShade
 Look.smallFrame = { border = 3, portrait = 44, ring = 0, shade = "faceShadeSmall", name = "labelSmall", nameSpace = 3, level = 18, mark = 14, apart = 2, out = -2,
 	body = "bodyEndSmall", thick = "thickMaskSmall", thin = "thinMaskSmall", spark = "sparkSmall" }
 Look.plate = { border = 2, level = 24, levelOut = 7.38, cast = 16, castX = 17.56, castWidth = 133.2, castGap = 4, castPad = 4, gap = 4, signGap = 6, mark = 16 }
-Look.slot = { border = 4, apart = 8, glow = 8, corner = 8.5 }
+Look.slot = { border = 4, apart = 8, glow = 8, corner = 8.5, arrow = 14 }
 Look.disc = { circle = 24, icon = 16, apart = 4, dot = 10, dotEdge = 2, name = 4 }
 Look.words = { line = 22, between = 8, time = 42, side = 8, divider = 2, tabs = 16, field = 32, fieldGap = 8, tabRow = 28 }
 

@@ -18,6 +18,7 @@ Parts\Cast.lua
 Parts\Auras.lua
 Parts\Frames.lua
 Parts\Bars.lua
+Parts\Flyouts.lua
 Parts\Plates.lua
 Parts\Map.lua
 Parts\Chat.lua

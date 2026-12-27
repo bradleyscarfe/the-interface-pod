@@ -13,7 +13,7 @@ A clean, minimal replacement for the HUD in **World of Warcraft: Forever**: slan
 - **Focus**, as a small bar
 - **Party** frames with the debuffs you can remove, dimmed when someone is too far away
 - **Buffs and debuffs**, yours beside the map and your target's above its name
-- **Action bars** 1 to 8 and the pet, stance and totem bars: the game's own buttons on black trays, so your keys keep working. Icons turn red when the target is too far away, blue without enough power and grey when they can't be used
+- **Action bars** 1 to 8 and the pet, stance and totem bars: the game's own buttons on black trays, so your keys keep working. Spells that open from a slot look the same, and keep their bar on the screen. Icons turn red when the target is too far away, blue without enough power and grey when they can't be used
 - **Nameplates** for enemies, with your debuffs, crowd control, their casts, quest progress and, in a group, who is close to attacking you; and simple names over friends
 - **Map**, round, with the area, the time, your group in class colours, and small signs for mail, a queue or a dungeon
 - **Chat** with the time beside each message, a background that is there only for the mouse and while you type and fades 5 seconds after, and a box to type in with a border in the channel's colour

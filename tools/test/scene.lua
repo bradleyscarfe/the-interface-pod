@@ -1,7 +1,7 @@
 --[[
 What preview.py paints: the HUD as on the page "Together" of its design.
 
-"fight": you, a target and three nameplates, both casting; "fight:3": the same as a rogue with so many combo points; "rest": nothing going on; "bars": every action bar;
+"fight": you, a target and three nameplates, both casting; "fight:3": the same as a rogue with so many combo points; "rest": nothing going on; "bars": every action bar, and "flyout": the same with a flyout open; "flyout:<bar>" on another bar than the main one;
 "chat": the mouse on the chat and
 something being typed; "scrolled": the chat scrolled back; "edit" and "edit:<part>": move mode, on a part's page.
 ]]
@@ -70,7 +70,7 @@ return function(game, scene)
 		buttons[9].CheckedTexture._.shown = true
 		ActionButtonSpellAlertManager:ShowAlert(buttons[2])
 		ActionButton_UpdateRangeIndicator(buttons[5], true, false)
-	elseif scene == "bars" then
+	elseif scene == "bars" or scene:find("^flyout") then
 		for _, bar in ipairs({ MultiBarLeft, MultiBar5, MultiBar6, MultiBar7, MultiCastActionBarFrame }) do
 			bar:Show()
 		end
@@ -80,6 +80,16 @@ return function(game, scene)
 		end
 		game.totems[2] = "24"
 		game.fire("PLAYER_TOTEM_UPDATE", 2)
+		if scene ~= "bars" then
+			local bar = _G[scene:match(":(%w+)") or "MainActionBar"]
+			bar.actionButtons[4].popup, bar.actionButtons[6].popup = SpellFlyout, SpellFlyout
+			bar.actionButtons[4]:UpdateArrowShown()
+			bar.actionButtons[6]:UpdateArrowShown()
+			bar.actionButtons[4]:TogglePopup()
+			if bar.actionButtons[1]:GetName():find("Main") then
+				MultiCastFlyoutFrame_ToggleFlyout(MultiCastFlyoutFrame, "slot", MultiCastSlotButton2)
+			end
+		end
 	elseif scene == "chat" then
 		game.over = UI.Parts.all.chat.holder
 		ChatFrame1EditBox._.shown = true

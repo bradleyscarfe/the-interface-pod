@@ -19,16 +19,40 @@ local function Get(key)
 	return Settings.Get("plates", key)
 end
 
--- The game's own drawing on a nameplate. It is only faded, so it can come back.
-local function HideTheGames(base, hide)
-	local theirs = base.UnitFrame
-	if not theirs then
-		return
+-- The game's own drawing on a nameplate. It is only faded, so it can come back. The game makes it visible again by itself,
+-- such as when its unit gets into a fight, so each time it does, it is faded again for as long as ours is on it.
+local faded = {} -- by the game's drawing: true while ours is on its nameplate, false after
+
+local function Fade(theirs)
+	theirs:SetAlpha(faded[theirs] and 0 or 1)
+	local highlight = theirs.selectionHighlight -- doesn't fade with the rest
+	if highlight then
+		highlight:SetAlpha(faded[theirs] and 0 or 0.25)
 	end
-	theirs:SetAlpha(hide and 0 or 1)
-	if theirs.selectionHighlight then
-		theirs.selectionHighlight:SetAlpha(hide and 0 or 0.25)
+end
+
+local function HideTheGames(theirs)
+	if faded[theirs] == nil then
+		local busy = false
+		local function Again()
+			if faded[theirs] and not busy then
+				busy = true
+				Fade(theirs)
+				busy = false
+			end
+		end
+		hooksecurefunc(theirs, "SetAlpha", Again)
+		if theirs.selectionHighlight then
+			hooksecurefunc(theirs.selectionHighlight, "SetVertexColor", Again)
+		end
 	end
+	faded[theirs] = true
+	Fade(theirs)
+end
+
+local function ShowTheGames(theirs)
+	faded[theirs] = false
+	Fade(theirs)
 end
 
 -- "52 | Morrag" and a guild below it, or a name and what they do.
@@ -304,7 +328,10 @@ local function Added(unit)
 	end
 	local plate = plates[base] or New(base)
 	shown[unit] = plate
-	HideTheGames(base, true)
+	plate.theirs = base.UnitFrame
+	if plate.theirs then
+		HideTheGames(plate.theirs)
+	end
 	plate:Meet(unit)
 end
 
@@ -318,7 +345,11 @@ local function Removed(unit)
 		plate.control:SetUnit(nil)
 		plate.over = false
 		plate:Hide()
-		HideTheGames(plate.base, false)
+		-- The game has taken its drawing off the nameplate by now, and puts it on another later.
+		if plate.theirs then
+			ShowTheGames(plate.theirs)
+			plate.theirs = nil
+		end
 	end
 end
 

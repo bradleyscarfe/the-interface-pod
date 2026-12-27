@@ -92,6 +92,21 @@ for _, secret in ipairs({ false, true }) do
 	game.units.nameplate1 = enemy
 	local plate = game.plate("nameplate1", 100, 200)
 	check(plate.UnitFrame:GetAlpha() == 0, "the game's own nameplate shows")
+	-- What the game does to its own nameplate when a fight starts, and when it colours its bar.
+	plate.UnitFrame:SetAlpha(1)
+	plate.UnitFrame.selectionHighlight:SetAlpha(0.25)
+	plate.UnitFrame.selectionHighlight:SetVertexColor(1, 1, 1)
+	check(plate.UnitFrame:GetAlpha() == 0 and plate.UnitFrame.selectionHighlight:GetAlpha() == 0, "the game's own nameplate comes back in a fight")
+	-- The game takes its drawing off before anyone hears of it, and may give it to a nameplate that isn't ours.
+	local theirs = plate.UnitFrame
+	plate.UnitFrame = nil
+	game.fire("NAME_PLATE_UNIT_REMOVED", "nameplate1")
+	check(theirs:GetAlpha() == 1, "the game's drawing stays hidden after ours is gone")
+	theirs:SetAlpha(0.5)
+	check(theirs:GetAlpha() == 0.5, "the game's drawing can't be seen on another nameplate")
+	plate.UnitFrame = theirs
+	game.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+	check(theirs:GetAlpha() == 0, "the game's own nameplate shows the second time")
 	local ours
 	for _, o in ipairs(game.made) do
 		ours = o.base == plate and o or ours

@@ -314,9 +314,11 @@ return function(game)
 		-- The box to type in colours itself for the channel.
 		for i = 1, Constants.ChatFrameConstants.MaxChatWindows do
 			local box = _G["ChatFrame" .. i .. "EditBox"]
-			for _, name in ipairs({ "Header", "HeaderSuffix" }) do
-				_G[box:GetName() .. name] = box:CreateFontString()
+			for _, key in ipairs({ "header", "headerSuffix", "languageHeader", "NewcomerHint", "prompt" }) do
+				box[key] = box:CreateFontString()
+				box[key]:SetPoint("LEFT", 15, 0)
 			end
+			box.header:SetText("Say: ")
 			function box:GetChatType() return self.channel or "SAY" end
 			function box:UpdateHeader() self:SetTextColor(0.5, 0.5, 0.5) end
 		end

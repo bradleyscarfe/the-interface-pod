@@ -249,6 +249,10 @@ do
 		coloured = coloured or o._.kind == "Texture" and tostring(o._.picture):find("Outline") and near(o._.tint[2], UI.Look.message.GUILD[2]) and o._.tint[1] == UI.Look.message.GUILD[1]
 	end
 	check(coloured and box._.tint[1] == white[1], "the box to type in doesn't follow the channel")
+	local words = UI.Look.font.chat
+	for _, text in ipairs({ box, box.header, box.headerSuffix, box.languageHeader, box.NewcomerHint, box.prompt }) do
+		check(words.file:find(text._.file, 1, true) and text._.size == words.size and text._.flags == "", "the box to type in has other letters than the messages")
+	end
 end
 
 -- The side bars: 5 and 6 on the right, 7 and 8 on the left, the first of each at the screen's edge.

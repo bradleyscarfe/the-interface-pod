@@ -195,7 +195,7 @@ local function Channel(box)
 	end
 	border:SetVertexColor(c[1], c[2], c[3])
 	local lit = Look.Colour("lit")
-	for _, text in ipairs({ box, _G[box:GetName() .. "Header"], _G[box:GetName() .. "HeaderSuffix"] }) do
+	for _, text in ipairs({ box, box.header, box.headerSuffix }) do
 		text:SetTextColor(lit[1], lit[2], lit[3])
 	end
 end
@@ -204,6 +204,12 @@ local function DressField(box)
 	local name = box:GetName()
 	for _, piece in ipairs({ "Left", "Mid", "Right", "FocusLeft", "FocusMid", "FocusRight" }) do
 		Clear(_G[name .. piece])
+	end
+	-- The same letters as the messages, also for the channel's name and the hints in front of what is typed.
+	Style.Font(box, "chat", false)
+	for _, key in ipairs({ "header", "headerSuffix", "languageHeader", "NewcomerHint", "prompt" }) do
+		Style.Font(box[key], "chat", false)
+		box[key]:SetHeight(W.line)
 	end
 	hooksecurefunc(box, "UpdateHeader", Channel)
 end

@@ -4,6 +4,8 @@ a "container" is told which buffs to show and how to lay them out, and each icon
 
 	UI.Auras.New(parent, "target", { { key = "debuffs", filter = "HARMFUL", max = 16 } }, { base = 24, time = true })
 
+With options.plate, the icons are those of the target's frame and the nameplates: close together, with the time inside.
+
 The icons are drawn at options.base, the size the design gives, and the whole container is scaled when the player
 chose another size: an icon can't be changed once the game has it.
 ]]
@@ -22,8 +24,48 @@ local function DispelColours()
 	return map
 end
 
+-- "9", "8m" or "2h": what fits in a small icon.
+local short
+function Auras.ShortTime()
+	if not short then
+		local up = Enum.NumericRuleFormatRounding.Up
+		short = C_StringUtil.CreateNumericRuleFormatter()
+		short:SetBreakpoints({
+			{ threshold = 0, step = 1, rounding = up, format = "%d" },
+			{ threshold = 60, format = "%dm", components = { { div = 60, step = 1 } } },
+			{ threshold = 3570, format = "%dh", components = { { div = 3600, step = 1 } } },
+		})
+	end
+	return short
+end
+
+-- For the new design. The edge is a black plate for a buff, and in its type's colour for a debuff.
+local function BuildPlate(options, harmful)
+	return function(button)
+		button:SetSize(options.base, options.base)
+		local edge = Style.Sliced(button, "BACKGROUND", "small", not harmful and "black" or nil)
+		if harmful then
+			button:AddDispelTypeTexture(edge, { showAlways = true, style = Enum.CustomAuraButtonDispelTypeTextureStyle.PreserveAsset, customDispelColorMap = DispelColours() })
+		end
+		local icon = button:CreateTexture(nil, "ARTWORK")
+		icon:SetPoint("TOPLEFT", 2, -2)
+		icon:SetPoint("BOTTOMRIGHT", -2, 2)
+		Style.CropIcon(icon)
+		button:SetIcon(icon)
+		local count = Style.LitText(button, "number", "lit", "RIGHT")
+		count:SetPoint("TOPRIGHT", -1, -1)
+		button:SetApplicationCount(count)
+		local time = Style.LitText(button, "number", "lit", "CENTER")
+		time:SetPoint("BOTTOM", 0, 1)
+		button:SetDurationText(time, { textFormatter = Auras.ShortTime() })
+	end
+end
+
 -- Only here may an icon be changed: afterwards the game keeps it to itself.
 local function Build(options, harmful)
+	if options.plate then
+		return BuildPlate(options, harmful)
+	end
 	return function(button)
 		button:SetSize(options.base, options.base)
 		-- The edge is a plate behind the icon: thin and quiet for a buff, thicker in its type's colour for a debuff.
@@ -105,7 +147,7 @@ function Auras.New(parent, unit, groups, options)
 	local row = Mixin({ base = options.base, gap = options.gap or Look.aura.gap }, Row)
 	row.frame = CreateFrame("AuraContainer", nil, parent, "CustomAuraContainerTemplate")
 	local size, gap = options.base, options.gap or Look.aura.gap
-	local line = Look.aura.line + (options.time and Look.aura.time or 0)
+	local line = options.plate and gap or Look.aura.line + (options.time and Look.aura.time or 0)
 	for i, group in ipairs(groups) do
 		row.frame:AddAuraGroup(group.key, group.filter, {
 			maxFrameCount = group.max,
@@ -118,21 +160,28 @@ function Auras.New(parent, unit, groups, options)
 			row.frame:AddItemEnchantment(slot, { initializeFrame = Build(options, false) })
 		end
 	end
+	if options.from then -- the corner the first icon is in; the others go away from it
+		local way = AnchorUtil.FlowDirection
+		row.frame:SetFlowLayoutAnchorPoint(options.from)
+		row.frame:SetFlowLayoutGrowthDirection(options.from:find("RIGHT") and way.Left or way.Right, options.from:find("BOTTOM") and way.Up or way.Down)
+	end
 	row.frame:SetUnit(unit)
 	return row
 end
 
--- The target's: under its frame, its debuffs before its buffs.
+-- The target's: above its name, from the portrait on. Its debuffs are nearest the name; a full row carries on upwards.
 function Auras.Attach(part)
-	local row = Auras.New(part.frame, "target", { { key = "debuffs", filter = "HARMFUL", max = 18 }, { key = "mine", filter = "HARMFUL|PLAYER", max = 18 }, { key = "buffs", filter = "HELPFUL", max = 18 } },
-		{ base = 24, time = true })
+	local size, gap = Look.frame.icon, Look.frame.iconGap
+	local row = Auras.New(part.frame.content, "target", { { key = "debuffs", filter = "HARMFUL", max = 18 }, { key = "mine", filter = "HARMFUL|PLAYER", max = 18 },
+		{ key = "buffs", filter = "HELPFUL", max = 18 } }, { base = size, gap = gap, plate = true, from = "BOTTOMRIGHT" })
 	UI.RegisterEvent("PLAYER_TARGET_CHANGED", function() row:Again() end)
 	local update = part.Update
 	function part:Update()
 		update(self)
-		local size = self:Get("icon")
-		row:SetIcons(size, math.max(1, math.floor((self.width + Look.aura.gap) / (size + Look.aura.gap))))
-		row:Place("TOPLEFT", self.frame, "BOTTOMLEFT", 0, -Look.pad)
+		local at, icon = self.frame.at, self:Get("icon")
+		local scale = icon / size
+		row:SetIcons(icon, math.max(1, math.floor(((at.width - at.nameX) / scale + gap) / (size + gap))))
+		row:Place("BOTTOMRIGHT", self.frame.content, "TOPRIGHT", -at.nameX, -at.nameY + gap)
 		local mine = self:Get("mine")
 		row:Enable("debuffs", self:Get("debuffs") and not mine)
 		row:Enable("mine", self:Get("debuffs") and mine)

@@ -16,6 +16,7 @@ Core\Parts.lua
 Parts\Units.lua
 Parts\Cast.lua
 Parts\Auras.lua
+Parts\Frames.lua
 Parts\Bars.lua
 Parts\Plates.lua
 Parts\Map.lua

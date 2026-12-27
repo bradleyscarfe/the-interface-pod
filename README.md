@@ -1,6 +1,6 @@
 # The Interface Pod
 
-A clean, minimal replacement for the HUD in **World of Warcraft: Forever**: thin bars on see-through panels, soft fades, and nothing on the screen that you don't need. It only covers the HUD. Bags, quests and other windows stay as they are.
+A clean, minimal replacement for the HUD in **World of Warcraft: Forever**: slanted bars on black, small round signs, soft fades, and nothing on the screen that you don't need. It only covers the HUD. Bags, quests and other windows stay as they are.
 
 > **Made with AI, for fun.** This addon, including its code, artwork and this page, was made with AI. I made it for myself, for fun, and I'm simply putting it out there in case anyone else is interested.
 >
@@ -8,14 +8,14 @@ A clean, minimal replacement for the HUD in **World of Warcraft: Forever**: thin
 
 ## What's included
 
-- **Player, target, target's target, focus and pet**, with health, power, combo points and an optional square or round portrait
+- **Player and target**, with a round portrait whose ring says who someone is, slanted health and power bars, a cast bar, and a dragon around elites and rares. The numbers show with the mouse. Combo points show for rogues and druids
+- **Target's target, focus and pet**, as small bars
 - **Party** frames with the debuffs you can remove, dimmed when someone is too far away
-- **Cast bars** for you and your target
-- **Buffs and debuffs**, with debuffs always in the same row
-- **Action bars**, side bars, pet bar and stance bar: the game's own buttons with a new look, so your keys keep working
-- **Enemy health bars** with your debuffs and their casts, and simple names over friends
-- **Map**, round or square, with the area, the time and optional coordinates
-- **Chat** with a background that fades when it has been quiet
+- **Buffs and debuffs**, yours in rows of their own and your target's above its name
+- **Action bars** 1 to 8 and the pet, stance and totem bars: the game's own buttons on black trays, so your keys keep working. Icons turn red when the target is too far away, blue without enough power and grey when they can't be used
+- **Nameplates** for enemies, with your debuffs, crowd control, their casts, quest progress and, in a group, who is close to attacking you; and simple names over friends
+- **Map**, round, with the area, the time, your group in class colours, and small signs for mail, a queue or a dungeon
+- **Chat** with the time beside each message and a background that is there only for the mouse and while you type
 - **Experience**, or the reputation you follow at the highest level
 - **Menu and bag buttons** that show when the mouse is there
 
@@ -49,7 +49,9 @@ Turn off other addons that replace the same parts of the HUD, or the two will ge
 
 - It is made for **WoW Forever** and does not support other versions of the game.
 - The game locks clickable frames in a fight. Changes to them wait until the fight is over.
-- Which action bars there are is set in the game: Options > Gameplay > Action Bars.
+- Which action bars there are is set in the game: Options > Gameplay > Action Bars. Bars 5 and 6 (right side) and 7 and 8 (left side) are also off here until you turn them on with `/hud`.
+- Right-click the clock for the calendar.
+- In a group the map shows your group only outside dungeons: inside, the game keeps to itself where everyone is.
 - Raid frames and vehicle bars are the game's own.
 - The addon is in English only.
 
@@ -58,9 +60,9 @@ Turn off other addons that replace the same parts of the HUD, or the two will ge
 - `Core/Look.lua` holds every colour, size and font; what all of the addons share comes from The Pod. `Core/Settings.lua` holds every option.
 - The tests and previews expect The Pod in a folder `the-pod` beside this one, or where the variable `THE_POD` says.
 - `lua5.1 tools/test/run.lua` runs the addon in a small stand-in for the game and checks it.
-- `python3 ../the-pod/tools/test/preview.py tools/test/scene.lua preview.png fight` draws the HUD without the game.
+- `python3 tools/test/preview.py preview.png fight` paints the HUD without the game (needs Pillow and numpy). The file says what else it can show.
 - `python3 tools/make_media.py` draws the pictures in `Media`.
 
 ## Credits
 
-Made by Brad with the help of AI. Text is set in Roboto, Roboto Mono and Roboto Serif, used under the SIL Open Font License; the fonts are in The Pod.
+Made by Brad with the help of AI. Text is set in Roboto, Roboto Mono and Roboto Serif, used under the SIL Open Font License; the fonts are in The Pod. The small signs are based on Material Symbols by Google, used under the Apache License 2.0.

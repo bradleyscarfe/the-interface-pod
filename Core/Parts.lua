@@ -6,6 +6,7 @@ drawn in: Parts puts it where the player wants it, sizes it, and fades it by its
 	part:Panel()                            -- its see-through background
 	part:Size(256, 60)                      -- how big it is, before its scale
 	part.fades = { someGameFrame }          -- other frames that fade with it (the game's own bars)
+	part.hoverFrames = { someFrame }        -- where else the mouse shows it
 	part.nothing = true                     -- there is nothing in it now (no pet, no stances)
 	part.Update = function(self) end        -- called when one of its settings changes, never in a fight
 
@@ -33,8 +34,8 @@ function Parts.New(key)
 end
 
 -- The part's background: behind the holder, or behind a frame in it. Shown by its "Background" setting.
-function Part:Panel(parent, around)
-	self.panel = UI.Style.Panel(parent or self.holder, around)
+function Part:Panel(parent, around, colour)
+	self.panel = UI.Style.Panel(parent or self.holder, around, colour)
 	return self.panel
 end
 
@@ -55,9 +56,14 @@ function Part:Size(width, height)
 	self.holder:SetSize(math.max(1, width), math.max(1, height))
 end
 
+-- How many of the screen's units one of the part's own is, before the player's size for it.
+function Part:Unit()
+	return Settings.Part(self.key).pixels and UI.Look.Pixel() or 1
+end
+
 function Part:Place()
 	local scale, point = self:Get("scale") / 100, self:Get("point")
-	self.holder:SetScale(scale)
+	self.holder:SetScale(scale * self:Unit())
 	self.holder:ClearAllPoints()
 	-- A part that is off can't be hidden, as it may hold buttons of the game's; it waits far off the screen.
 	if not self:IsOn() and not UI.editing then
@@ -119,6 +125,17 @@ UI.RegisterMessage("SETTINGS", function(_, key)
 		Parts.Apply(name)
 	end
 end)
+
+-- The parts that are drawn in the screen's pixels follow its size.
+for _, event in ipairs({ "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }) do
+	UI.RegisterEvent(event, function()
+		for key in pairs(Parts.all) do
+			if Settings.Part(key).pixels then
+				Parts.Apply(key)
+			end
+		end
+	end)
+end
 
 local function RefreshAll()
 	for _, part in pairs(Parts.all) do

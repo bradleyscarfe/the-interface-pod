@@ -1,14 +1,16 @@
 --[[
-Cast: a bar for a spell being cast. Yours and your target's are parts of the HUD; the nameplates use the same bar.
+Cast: a bar for a spell being cast. The player's and the target's frames, the nameplates and the focus use the same one.
 
-	local bar = UI.Cast.New(parent, "target")   bar:Layout(width, height, { icon = true, name = true, time = true })
-	bar:SetUnit("nameplate3")                   -- or nil, to stop watching
+	local bar = UI.Cast.New(parent, { corner = "panel", flip = true })   -- black around it, slanting light on its end
+	bar:Layout(width, height, border, pad)        -- the size of the bar itself; the border goes around it
+	local strip = UI.Cast.New(parent)             -- or only a thin strip, as the focus has
+	bar:SetUnit("nameplate3")                     -- or nil, to stop watching
 
 The game hands over a "duration object" for a cast and moves the bar by itself, since the times can be hidden.
 ]]
 
 local _, UI = ...
-local Style, Look, Anim, Parts, Settings = UI.Style, UI.Look, UI.Anim, UI.Parts, UI.Settings
+local Style, Look, Anim, Parts = UI.Style, UI.Look, UI.Anim, UI.Parts
 
 local Cast = {}
 UI.Cast = Cast
@@ -35,12 +37,12 @@ function Bar:Read()
 	if not unit or not UnitExists(unit) then
 		return false
 	end
-	local name, _, icon, _, _, _, _, locked = UnitCastingInfo(unit)
+	local name, _, _, _, _, _, _, locked = UnitCastingInfo(unit)
 	local duration, direction, colour = nil, DIRECTION.ElapsedTime, "cast"
 	if type(name) ~= "nil" then
 		duration = UnitCastingDuration(unit)
 	else
-		name, _, icon, _, _, _, locked = UnitChannelInfo(unit)
+		name, _, _, _, _, _, locked = UnitChannelInfo(unit)
 		if type(name) == "nil" then
 			return false
 		end
@@ -51,9 +53,17 @@ function Bar:Read()
 	end
 	self.duration = duration
 	self.bar:SetTimerDuration(duration, STEP.Immediate, direction)
-	Paint(self.bar:GetStatusBarTexture(), locked, colour)
+	if not self.name then
+		Paint(self.bar:GetStatusBarTexture(), locked, colour)
+		return true
+	end
+	if type(locked) == "nil" then
+		self.bar:Paint(Look.meter.cast)
+	else
+		self.bar:PaintFrom(locked, Look.meter[self.how.locked or "locked"], Look.meter.cast)
+	end
+	self.bar:Light(Look.spark.strength)
 	self.name:SetText(name)
-	self.icon:SetTexture(icon)
 	return true
 end
 
@@ -62,29 +72,31 @@ function Bar:Start()
 		return false
 	end
 	Anim.Stop(self, "leave")
-	self.flash:SetAlpha(0)
+	self.ended:SetAlpha(0)
 	self.casting = true
 	self:Show()
 	Anim.Fade(self, 1)
 	return true
 end
 
--- How a cast ends: the bar turns green or red, and fades.
-function Bar:End(colour, text)
+-- How a cast ends: it fades, and one that was stopped turns red first and says why.
+function Bar:End(text)
 	if not self.casting then
 		return
 	end
 	self.casting, self.duration = false, nil
-	Style.Colour(self.flash, colour)
-	if text then
-		self.name:SetText(text)
+	if self.name then
+		if text then
+			self.name:SetText(text)
+		end
+		self.time:SetText("")
+		self.bar:Light(0)
 	end
-	self.time:SetText("")
 	Anim.Stop(self, "fade")
 	local turn = Look.motion.castTurn
 	local whole = turn + Look.motion.castOut
 	Anim.Run(self, "leave", whole, function(t)
-		self.flash:SetAlpha(math.min(1, t * whole / turn))
+		self.ended:SetAlpha(text and math.min(1, t * whole / turn) or 0)
 		self.fadeAlpha = math.min(1, (1 - t) * whole / Look.motion.castOut)
 		self:SetAlpha(self.fadeAlpha)
 	end, function() self:Hide() end, true)
@@ -94,6 +106,7 @@ function Bar:Stop()
 	Anim.Stop(self, "leave")
 	Anim.Stop(self, "fade")
 	self.casting, self.duration, self.fadeAlpha = false, nil, 0
+	self.ended:SetAlpha(0)
 	self:SetAlpha(0)
 	self:Hide()
 end
@@ -114,15 +127,15 @@ local function OnEvent(self, event)
 	if event == "UNIT_SPELLCAST_START" or event == "UNIT_SPELLCAST_CHANNEL_START" then
 		self:Start()
 	elseif event == "UNIT_SPELLCAST_INTERRUPTED" then
-		self:End("stopped", "Interrupted")
+		self:End("Interrupted")
 	elseif event == "UNIT_SPELLCAST_FAILED" then
 		-- Also sent for a spell that failed while another is being cast.
 		if self.casting and not self:Read() then
-			self:End("stopped", "Failed")
+			self:End("Failed")
 		end
 	elseif event == "UNIT_SPELLCAST_STOP" or event == "UNIT_SPELLCAST_CHANNEL_STOP" then
 		if self.casting and not self:Read() then
-			self:End("done")
+			self:End()
 		end
 	elseif self.casting then
 		self:Read()
@@ -131,97 +144,81 @@ end
 
 local function OnUpdate(self, elapsed)
 	self.since = (self.since or 0) + elapsed
-	if self.duration and self.since > 0.05 and self.showTime then
+	if self.duration and self.since > 0.05 and self.time then
 		self.since = 0
 		self.time:SetFormattedText("%.1f", self.duration:GetRemainingDuration())
 	end
 end
 
-function Bar:Layout(width, height, show)
-	local thick = height >= Look.numberInside
-	local words = (show.name or show.time) and not thick and Look.header.small + 2 or 0
-	local icon = show.icon and height + words or 0
-	local left = icon > 0 and icon + Look.gap or 0
-	self:SetSize(width, height + words)
-	self.icon:SetShown(icon > 0)
-	self.icon:SetSize(math.max(1, icon), math.max(1, icon))
+function Bar:Layout(width, height, border, pad)
+	border = border or 0
+	self:SetSize(width + 2 * border, height + 2 * border)
 	self.bar:ClearAllPoints()
-	self.bar:SetPoint("BOTTOMLEFT", left, 0)
-	self.bar:SetSize(width - left, height)
-	self.showTime = show.time
-	Style.Font(self.name, thick and height >= Look.bigNumber and "label" or "small")
-	self.name:SetShown(show.name)
-	self.time:SetShown(show.time)
-	self.name:ClearAllPoints()
-	self.time:ClearAllPoints()
-	if thick then
-		self.name:SetPoint("LEFT", self.bar, Look.pad, 0)
-		self.time:SetPoint("RIGHT", self.bar, -Look.pad, 0)
-	else
-		self.name:SetPoint("BOTTOMLEFT", self.bar, "TOPLEFT", 0, 2)
-		self.time:SetPoint("BOTTOMRIGHT", self.bar, "TOPRIGHT", 0, 2)
+	self.bar:SetPoint("TOPLEFT", border, -border)
+	if not self.name then
+		self.bar:SetSize(width, height)
+		return
 	end
-	self.name:SetWidth(math.max(10, width - left - (thick and 2 * Look.pad or 0) - (show.time and 40 or 0)))
-	return width, height + words
+	self.bar:Layout(width, height, 0)
+	local side, other, way = "LEFT", "RIGHT", 1
+	if self.how.flip then
+		side, other, way = other, side, -1
+	end
+	self.name:ClearAllPoints()
+	self.name:SetPoint(side, self.bar, way * pad, 0)
+	self.name:SetWidth(math.max(10, width - 2 * pad - Look.castTime))
+	self.name:SetJustifyH(side)
+	self.time:ClearAllPoints()
+	self.time:SetPoint(other, self.bar, -way * pad, 0)
 end
 
-function Cast.New(parent)
+-- What move mode shows.
+function Bar:Sample(name)
+	self:SetUnit(nil)
+	self.bar:Paint(Look.meter.cast)
+	self.bar:Fill(46, 100, true)
+	self.bar:Light(Look.spark.strength)
+	self.name:SetText(name)
+	self.time:SetText("1.9")
+	self.fadeAlpha = 1
+	self:SetAlpha(1)
+	self:Show()
+end
+
+function Cast.New(parent, how)
 	local cast = Mixin(CreateFrame("Frame", nil, parent), Bar)
-	cast.bar = Style.Bar(cast)
-	cast.icon = cast:CreateTexture(nil, "ARTWORK")
-	cast.icon:SetPoint("TOPLEFT")
-	Style.CropIcon(cast.icon)
-	local over = CreateFrame("Frame", nil, cast.bar)
-	over:SetAllPoints(cast.bar)
-	cast.flash = Style.Texture(over, "ARTWORK")
-	cast.flash:SetAllPoints(cast.bar)
-	cast.flash:SetAlpha(0)
-	cast.name = Style.LitText(over, "label")
-	cast.time = Style.LitText(over, "number", "lit", "RIGHT")
+	cast.how = how
+	if how then
+		Style.Tray(cast, nil, how.corner)
+		cast.bar = Style.Meter(cast, { flip = how.flip, corners = true })
+		-- A whole red bar, to lie on the one that was stopped.
+		cast.ended = CreateFrame("Frame", nil, cast.bar)
+		cast.ended:SetAllPoints(cast.bar)
+		cast.ended:SetFrameLevel(cast.bar:GetFrameLevel() + 4)
+		for i, name in ipairs({ "white", "fade", "sheen" }) do
+			local layer = Style.Texture(cast.ended, "ARTWORK", name, nil, i)
+			layer:SetAllPoints()
+			if name ~= "sheen" then
+				layer:SetVertexColor(unpack(Look.meter.stopped[name == "fade" and "to" or "from"]))
+			end
+			if name == "fade" and how.flip then
+				layer:SetTexCoord(1, 0, 0, 1)
+			end
+		end
+		cast.name = Style.LitText(cast.bar.over, "tiny")
+		cast.time = Style.LitText(cast.bar.over, "number", "lit", how.flip and "LEFT" or "RIGHT")
+	else
+		cast.bar = Style.Bar(cast)
+		cast.ended = Style.Texture(cast.bar, "OVERLAY", "white", "stopped")
+		cast.ended:SetAllPoints(cast.bar)
+	end
 	cast:SetScript("OnEvent", OnEvent)
 	cast:SetScript("OnUpdate", OnUpdate)
 	cast:Stop()
 	return cast
 end
 
-local function CastPart(key, unit, sample)
-	local part = Parts.New(key)
-	local cast = Cast.New(part.holder)
-	local pad = Look.pad
-	cast:SetPoint("CENTER")
-	local panel = part:Panel(cast) -- there only during a cast
-	panel:ClearAllPoints()
-	panel:SetPoint("TOPLEFT", -pad, pad)
-	panel:SetPoint("BOTTOMRIGHT", pad, -pad)
-	part.cast = cast
-	function part:Update()
-		local width, height = cast:Layout(self:Get("width") - 2 * pad, self:Get("height"), { icon = self:Get("icon"), name = self:Get("name"), time = self:Get("time") })
-		self:Size(width + 2 * pad, height + 2 * pad)
-		if UI.editing then
-			cast:SetUnit(nil)
-			cast.bar:Fill(60, 100, true)
-			cast.bar:Colour(key == "cast" and "cast" or "stopped")
-			cast.name:SetText(sample)
-			cast.time:SetText("1.2")
-			cast.icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
-			cast.fadeAlpha = 1
-			cast:SetAlpha(1)
-			cast:Show()
-		else
-			cast:SetUnit(self:IsOn() and unit or nil)
-		end
-	end
-	return part
-end
-
 UI.OnLogin(function()
-	CastPart("cast", "player", "Your spell")
-	local target = CastPart("targetcast", "target", "Target's spell")
-	UI.RegisterEvent("PLAYER_TARGET_CHANGED", function()
-		if target:IsOn() and not UI.editing then
-			target.cast:SetUnit("target")
-		end
-	end)
 	Parts.PutAway(PlayerCastingBarFrame)
 	Parts.PutAway(PetCastingBarFrame)
 end)

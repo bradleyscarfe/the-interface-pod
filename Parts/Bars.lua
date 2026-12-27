@@ -1,56 +1,105 @@
 --[[
-Bars: the action, side, pet and stance bars. The buttons stay the game's own, so keys, paging, cooldowns and dragging
-work as always; this places them and gives them our look. Which bars there are is set in the game's own options
-(Options > Gameplay > Action Bars).
+Bars: the action bars, and the pet, stance and totem bars that share one place above them. The buttons stay the game's own, so
+keys, paging, cooldowns and dragging work as always; this places them on black trays and gives them our look. Which bars
+there are is set in the game's own options (Options > Gameplay > Action Bars).
 
 A button sits in a "container" of the game's. Only the containers are moved and scaled, and only out of a fight.
 ]]
 
 local _, UI = ...
-local Style, Look, Parts = UI.Style, UI.Look, UI.Parts
+local Style, Look, Anim, Parts = UI.Style, UI.Look, UI.Anim, UI.Parts
 
+local CLASS = Look.classRing[select(2, UnitClass("player"))] or Look.Colour("lit")
 local skinned = {}
 
--- One of the game's pictures on a button, as one flat colour over it.
-local function Flat(texture, colour)
-	texture:SetTexture(Look.picture.white)
+-- One of the game's pictures on a button, as one of ours over all of it.
+local function Cover(texture, picture, colour)
+	texture:SetTexture(Look.picture[picture])
+	texture:SetBlendMode("BLEND")
+	texture:SetTexCoord(0, 1, 0, 1)
 	texture:ClearAllPoints()
 	texture:SetAllPoints()
-	Style.Colour(texture, colour)
+	if colour then
+		Style.Colour(texture, colour)
+	else
+		texture:SetVertexColor(1, 1, 1)
+	end
+end
+
+-- A line along the slot's edge, in the class's colour unless another is named.
+local function Line(texture, colour)
+	Cover(texture, "slotLine", colour)
+	Style.Slice(texture)
+	texture:SetAllPoints()
+	if not colour then
+		texture:SetVertexColor(CLASS[1], CLASS[2], CLASS[3])
+	end
 end
 
 -- The game draws these again whenever a button's action changes.
 local function Undress(button)
 	button.NormalTexture:SetAlpha(0)
-	Flat(button.PushedTexture, "press")
+	Cover(button.PushedTexture, "press")
 	if button.SlotArt then
 		button.SlotArt:SetAlpha(0)
 		button.SlotBackground:SetAlpha(0)
 	end
 end
 
+-- In the top right corner, and short: "s-1" is S1.
 local function PlaceKey(button)
 	local key = button.HotKey
 	Style.Font(key, "number", "OUTLINE")
-	key:SetJustifyH("LEFT")
+	key:SetJustifyH("RIGHT")
 	key:ClearAllPoints()
-	key:SetPoint("TOPLEFT", button, "TOPLEFT", 3, -2)
+	key:SetPoint("TOPRIGHT", button, "TOPRIGHT", -1, -2)
+	local text = key:GetText()
+	if text and not UI.issecret(text) and text:find("^%l%-") then
+		key:SetText((text:gsub("(%l)%-", string.upper)))
+	end
 end
 
--- The colour over a slot says why it can't be used: too far away, not enough power, or not at all.
+--[[ Why a slot can't be used is in its icon's colour: red when the target is too far away, blue without enough power, dark
+	grey when it can't be used at all. The key's colour goes with it. ]]
 local function Wash(button)
-	local colour = "clear"
-	if button.tooFar then
-		colour = "far"
-	elseif button.action then
-		local usable, noPower = C_ActionBar.IsUsableAction(button.action)
-		colour = usable and "clear" or noPower and "noPower" or C_ActionBar.HasAction(button.action) and "unusable" or "clear"
+	local icon, key = button.icon, button.HotKey
+	local usable, noPower = true, false
+	if button.action and C_ActionBar.HasAction(button.action) then
+		usable, noPower = C_ActionBar.IsUsableAction(button.action)
 	end
-	button.icon:SetVertexColor(1, 1, 1)
-	if colour ~= button.washed then
-		button.washed = colour
-		Look.Set(button.wash, colour)
+	local grey = not button.tooFar and not usable and not noPower
+	local colour = button.tooFar and Look.reaction.hostile or not usable and noPower and Look.noPower or grey and Look.unusable or Look.Colour("lit")
+	icon:SetDesaturated(grey)
+	icon:SetVertexColor(colour[1], colour[2], colour[3])
+	local words = Look.Colour(button.tooFar and "attacker" or grey and "quietKey" or "lit")
+	key:SetTextColor(words[1], words[2], words[3])
+end
+
+-- The icon is a little smaller while its key is down.
+local function Press(button, down)
+	local by = down and button:GetWidth() * 0.03 or 0
+	button.icon:ClearAllPoints()
+	button.icon:SetPoint("TOPLEFT", by, -by)
+	button.icon:SetPoint("BOTTOMRIGHT", -by, by)
+end
+
+-- What is left of a cooldown is dark, with a light edge.
+local function DressCooldown(cooldown)
+	local shade = Look.Colour("cooldownShade")
+	local busy = false
+	local function Shade(_, _, _, _, alpha)
+		if not busy and alpha ~= 0 then -- the game hides it with 0 while a spell is cast
+			busy = true
+			cooldown:SetSwipeColor(shade[1], shade[2], shade[3], shade[4])
+			busy = false
+		end
 	end
+	Shade()
+	hooksecurefunc(cooldown, "SetSwipeColor", Shade)
+	cooldown:SetEdgeTexture("Interface\\Cooldown\\UI-HUD-ActionBar-SecondaryCooldown", 1, 1, 1, 0.6)
+	cooldown:SetDrawEdge(true)
+	Style.Font(cooldown:GetCountdownFontString(), "tiny", "OUTLINE")
+	cooldown:SetCountdownFormatter(UI.Auras.ShortTime())
 end
 
 -- A cooldown that ends lights its slot up for a moment. The short wait after every spell doesn't count.
@@ -59,8 +108,40 @@ local function Ready(cooldown)
 	if button.wasCooling then
 		button.wasCooling = false
 		local top = Look.Colour("flash")[4]
-		UI.Anim.Run(button, "ready", Look.motion.slotFlash, function(t) button.light:SetAlpha(top * (1 - t)) end)
+		Anim.Run(button, "ready", Look.motion.slotFlash, function(t) button.light:SetAlpha(top * (1 - t)) end)
 	end
+end
+
+-- "Use it now": a gold line and a glow around the slot, in place of the game's.
+local function Alert(button, on)
+	if on and not button.alert then
+		local alert = CreateFrame("Frame", nil, button)
+		alert:SetAllPoints()
+		alert:SetFrameLevel(button:GetFrameLevel() + 10)
+		alert.glow = Style.Texture(alert, "BACKGROUND", "glow", "proc")
+		alert.glow:SetTextureSliceMargins(21, 21, 21, 21)
+		alert.glow:SetScale(Look.slot.glow / 21)
+		alert.glow:SetPoint("TOPLEFT", -21, 21)
+		alert.glow:SetPoint("BOTTOMRIGHT", 21, -21)
+		Line(alert:CreateTexture(nil, "OVERLAY"), "proc")
+		button.alert = alert
+	end
+	if button.alert then
+		button.alert:SetShown(on)
+	end
+	if button.SpellActivationAlert then
+		button.SpellActivationAlert:SetAlpha(0)
+	end
+end
+
+-- What a slot is without an action: a little lighter than the tray, and darker at its top.
+local function Empty(button, on)
+	button.slot = CreateFrame("Frame", nil, on)
+	button.slot:SetAllPoints(button)
+	button.slot:SetFrameLevel(math.max(0, button:GetFrameLevel() - 1))
+	Style.Texture(button.slot, "BACKGROUND", "white", "black"):SetAllPoints()
+	Style.Texture(button.slot, "BACKGROUND", "white", "slotEmpty", 1):SetAllPoints()
+	Style.Texture(button.slot, "BACKGROUND", "emptySlot", nil, 2):SetAllPoints()
 end
 
 local function Skin(button)
@@ -68,39 +149,39 @@ local function Skin(button)
 		return
 	end
 	skinned[button] = true
-	button.slot = Style.Texture(button.container, "BACKGROUND", "white", "empty")
-	button.slot:SetPoint("TOPLEFT", button)
-	button.slot:SetPoint("BOTTOMRIGHT", button)
-
+	Empty(button, button.container or button:GetParent())
 	Undress(button)
-	hooksecurefunc(button, "UpdateButtonArt", Undress)
-	button.icon:RemoveMaskTexture(button.IconMask)
-	button.icon:ClearAllPoints()
-	button.icon:SetAllPoints()
+	if button.UpdateButtonArt then
+		hooksecurefunc(button, "UpdateButtonArt", Undress)
+	end
+	if button.IconMask then
+		button.icon:RemoveMaskTexture(button.IconMask)
+	end
+	Press(button, false)
 	Style.CropIcon(button.icon)
-	button.wash = Style.Texture(button, "ARTWORK", "white", nil, 2)
-	button.wash:SetAllPoints()
-	button.wash:SetVertexColor(1, 1, 1, 0)
+	button:HookScript("OnMouseDown", function(self) Press(self, true) end)
+	button:HookScript("OnMouseUp", function(self) Press(self, false) end)
+	hooksecurefunc(button, "SetButtonState", function(self, state) Press(self, state == "PUSHED") end)
+
+	button.sheen = Style.Texture(button, "BORDER", "iconSheen")
+	button.sheen:SetAllPoints()
+	button.corners = Style.Sliced(button, "ARTWORK", "corners", "black", 7)
 	button.light = Style.Texture(button, "ARTWORK", "white", nil, 3)
 	button.light:SetAllPoints()
 	button.light:SetAlpha(0)
-	button.line = Style.Outline(button, button, "line", 1)
 
-	Flat(button.HighlightTexture, "hover")
-	for _, name in ipairs({ "CheckedTexture", "Border", "NewActionTexture", "SpellHighlightTexture" }) do
-		local texture = button[name]
-		if texture then
-			texture:SetTexture(Look.picture.slotOn)
-			Style.Slice(texture)
-			texture:ClearAllPoints()
-			texture:SetAllPoints()
-			if name ~= "Border" then
-				Style.Colour(texture, "gold")
-			end
+	Cover(button.HighlightTexture, "white", "slotHover")
+	Line(button.CheckedTexture)
+	for _, name in ipairs({ "NewActionTexture", "SpellHighlightTexture" }) do
+		if button[name] then
+			Line(button[name], "proc")
 		end
 	end
+	if button.Border then
+		button.Border:SetAlpha(0)
+	end
 	if button.Flash then
-		Flat(button.Flash, "hover")
+		Cover(button.Flash, "white", "slotHover")
 	end
 	for _, name in ipairs({ "cooldown", "lossOfControlCooldown", "chargeCooldown" }) do
 		local cooldown = button[name]
@@ -109,25 +190,37 @@ local function Skin(button)
 			cooldown:SetAllPoints()
 		end
 	end
-	button.cooldown:SetSwipeColor(unpack(Look.Colour("cooldown")))
-	Style.Font(button.cooldown:GetCountdownFontString(), "big", "OUTLINE")
+	DressCooldown(button.cooldown)
 	button.cooldown:HookScript("OnCooldownDone", Ready)
-	if button.AutoCastOverlay then
-		button.AutoCastOverlay:ClearAllPoints()
-		button.AutoCastOverlay:SetAllPoints()
+
+	-- What the pet does by itself: a gold corner.
+	local auto = button.AutoCastOverlay
+	if auto then
+		button.corner = Style.Texture(button, "OVERLAY", "corner", "proc", 2)
+		button.corner:SetPoint("TOPRIGHT")
+		button.corner:SetSize(Look.slot.corner, Look.slot.corner)
+		button.corner:Hide()
+		auto:SetAlpha(0)
+		hooksecurefunc(auto, "ShowAutoCastEnabled", function(_, on) button.corner:SetShown(on and true or false) end)
 	end
 
-	PlaceKey(button)
-	if button.UpdateHotkeys then
-		hooksecurefunc(button, "UpdateHotkeys", PlaceKey)
+	if button.HotKey then
+		PlaceKey(button)
+		if button.UpdateHotkeys then
+			hooksecurefunc(button, "UpdateHotkeys", PlaceKey)
+		end
 	end
-	Style.Font(button.Count, "number", "OUTLINE")
-	button.Count:ClearAllPoints()
-	button.Count:SetPoint("BOTTOMRIGHT", -2, 2)
-	Style.Font(button.Name, "small", "OUTLINE")
-	button.Name:ClearAllPoints()
-	button.Name:SetPoint("BOTTOMLEFT", 2, 3)
-	button.Name:SetPoint("BOTTOMRIGHT", -2, 3)
+	if button.Count then
+		Style.Font(button.Count, "number", "OUTLINE")
+		button.Count:ClearAllPoints()
+		button.Count:SetPoint("BOTTOMRIGHT", -1, 2)
+	end
+	if button.Name then
+		Style.Font(button.Name, "small", "OUTLINE")
+		button.Name:ClearAllPoints()
+		button.Name:SetPoint("BOTTOMLEFT", 2, 3)
+		button.Name:SetPoint("BOTTOMRIGHT", -2, 3)
+	end
 	if button.UpdateUsable then
 		hooksecurefunc(button, "UpdateUsable", Wash)
 	end
@@ -138,71 +231,106 @@ local function Slots(part)
 	local empty = part:Get("empty")
 	for _, bar in ipairs(part.bars) do
 		for _, button in ipairs(bar.actionButtons) do
-			local full = empty ~= false or not button.action or C_ActionBar.HasAction(button.action)
-			button.slot:SetAlpha(full and 1 or 0)
-			button.line:SetShown(full)
+			local full = not button.action or C_ActionBar.HasAction(button.action)
+			button.slot:SetAlpha((full or empty ~= false) and 1 or 0)
+			button.sheen:SetShown(full)
+			button.corners:SetShown(full or empty ~= false)
 		end
 	end
 end
 
---[[ Places the bars' slots in the part. Every bar makes a block of rows; blocks stack upwards, or stand side by side
-	for the side bars. Bars the game doesn't show take no room. ]]
+-- The slots of a bar that show now, in their order.
+local function Shown(bar)
+	return bar:IsShown() and (bar.Slots and bar:Slots() or bar.shownButtonContainers) or {}
+end
+
+--[[ Places the slots. A part is made of trays: each has one or more bars, stacked upwards. The trays stand side by side; on the
+	left of the screen the first is the outer one, and on the right as well. Bars that the game doesn't show take no room. ]]
 local function Layout(part)
 	local slot, gap, perRow = part:Get("slot"), part:Get("gap"), part:Get("perRow")
-	local pad = Look.pad
-	local x, y, width, height = 0, 0, 0, 0
-	for _, bar in ipairs(part.bars) do
-		if bar:IsShown() and #bar.shownButtonContainers > 0 then
-			local count = #bar.shownButtonContainers
-			local columns = math.min(perRow, count)
-			local rows = math.ceil(count / columns)
-			for i, container in ipairs(bar.shownButtonContainers) do
-				local scale = slot / container:GetWidth()
-				local column, row = (i - 1) % columns, math.floor((i - 1) / columns)
-				container:SetScale(scale)
-				container:ClearAllPoints()
-				if part.sideBySide then
-					container:SetPoint("TOPLEFT", part.holder, "TOPLEFT", (pad + x + column * (slot + gap)) / scale, -(pad + row * (slot + gap)) / scale)
-				else
-					container:SetPoint("BOTTOMLEFT", part.holder, "BOTTOMLEFT", (pad + column * (slot + gap)) / scale, (pad + y + (rows - 1 - row) * (slot + gap)) / scale)
-				end
-			end
-			local w, h = columns * (slot + gap), rows * (slot + gap)
-			if part.sideBySide then
-				x, width, height = x + w, x + w, math.max(height, h)
-			else
-				y, width, height = y + h, math.max(width, w), y + h
+	-- The containers stay in the game's bars, so the size of the part doesn't reach them by itself.
+	local size = part:Get("scale") / 100 * part:Unit() * UIParent:GetEffectiveScale()
+	local border, step = Look.slot.border, slot + gap
+	local trays, high = {}, 0
+	for i, bars in ipairs(part.trays) do
+		local blocks, columns, rows = {}, 0, 0
+		for _, bar in ipairs(bars) do
+			local slots = Shown(bar)
+			if #slots > 0 then
+				local across = math.min(perRow, #slots)
+				local down = math.ceil(#slots / across)
+				table.insert(blocks, { slots = slots, across = across, down = down, from = rows })
+				columns, rows = math.max(columns, across), rows + down
 			end
 		end
+		part.backs[i]:SetShown(rows > 0 and part:HasBackground())
+		if rows > 0 then
+			local tray = { blocks = blocks, rows = rows, back = part.backs[i], width = columns * step - gap + 2 * border, height = rows * step - gap + 2 * border }
+			if part.outerFirst and part:Get("point"):find("RIGHT") then
+				table.insert(trays, 1, tray)
+			else
+				table.insert(trays, tray)
+			end
+			high = math.max(high, tray.height)
+		end
 	end
-	part.nothing = width == 0
-	part:Size(math.max(slot, width - gap) + 2 * pad, math.max(slot, height - gap) + 2 * pad)
+	local x = 0
+	for _, tray in ipairs(trays) do
+		tray.back:ClearAllPoints()
+		tray.back:SetPoint("BOTTOMLEFT", x, 0)
+		tray.back:SetSize(tray.width, tray.height)
+		for _, block in ipairs(tray.blocks) do
+			for i, container in ipairs(block.slots) do
+				local scale = slot / container:GetWidth()
+				local column, row = (i - 1) % block.across, math.floor((i - 1) / block.across)
+				container:SetScale(scale * size / container:GetParent():GetEffectiveScale())
+				container:ClearAllPoints()
+				container:SetPoint("BOTTOMLEFT", part.holder, "BOTTOMLEFT", (x + border + column * step) / scale, (border + (block.from + block.down - 1 - row) * step) / scale)
+			end
+		end
+		x = x + tray.width + Look.slot.apart
+	end
+	part.nothing = #trays == 0
+	part:Size(math.max(slot, x - Look.slot.apart), math.max(slot, high))
 end
 
-local function BarPart(key, bars, sideBySide)
+-- trays: lists of the game's bars, one list for each tray.
+local function BarPart(key, trays, outerFirst)
 	local part = Parts.New(key)
-	part.bars, part.sideBySide = {}, sideBySide
-	for _, bar in ipairs(bars) do
-		table.insert(part.bars, bar)
-		table.insert(part.fades, bar)
-		for _, button in ipairs(bar.actionButtons) do
-			Skin(button)
-		end
-		-- The game places the slots again when their number or its own bar options change.
-		local function Again()
-			if not part.placing then
-				Parts.Apply(key)
-			end
-		end
-		hooksecurefunc(bar, "UpdateGridLayout", Again)
-		hooksecurefunc(bar, "UpdateShownButtons", Again)
-		if bar.UpdateSystemSettingIconSize then
-			hooksecurefunc(bar, "UpdateSystemSettingIconSize", Again)
-		end
-		bar:HookScript("OnShow", Again)
-		bar:HookScript("OnHide", Again)
+	part.bars, part.trays, part.outerFirst, part.backs = {}, trays, outerFirst, {}
+	function part:HasBackground()
+		return self:Get("panel") == true
 	end
-	part:Panel()
+	for i, bars in ipairs(trays) do
+		part.backs[i] = CreateFrame("Frame", nil, part.holder)
+		Style.Tray(part.backs[i])
+		for _, bar in ipairs(bars) do
+			table.insert(part.bars, bar)
+			table.insert(part.fades, bar)
+			for _, button in ipairs(bar.actionButtons) do
+				Skin(button)
+			end
+			-- The game places the slots again when their number or its own bar options change.
+			local function Again()
+				if not part.placing then
+					Parts.Apply(key)
+				end
+			end
+			for _, method in ipairs({ "UpdateGridLayout", "UpdateShownButtons", "UpdateSystemSettingIconSize", "SetScale" }) do
+				if bar[method] then
+					hooksecurefunc(bar, method, Again)
+				end
+			end
+			-- In a fight the slots stay where they are, but a tray without its bar goes at once.
+			local back = part.backs[i]
+			if #bars == 1 then
+				bar:HookScript("OnShow", function() back:SetAlpha(1) end)
+				bar:HookScript("OnHide", function() back:SetAlpha(0) end)
+			end
+			bar:HookScript("OnShow", Again)
+			bar:HookScript("OnHide", Again)
+		end
+	end
 	part.showForDrag = true
 	function part:Update()
 		self.placing = true
@@ -210,8 +338,12 @@ local function BarPart(key, bars, sideBySide)
 		self.placing = false
 		for _, bar in ipairs(self.bars) do
 			for _, button in ipairs(bar.actionButtons) do
-				button.HotKey:SetAlpha(self:Get("keys") and self:Get("slot") >= Look.keyFrom and 1 or 0)
-				button.Name:SetAlpha(self:Get("names") and 1 or 0)
+				if button.HotKey then
+					button.HotKey:SetAlpha(self:Get("keys") and 1 or 0)
+				end
+				if button.Name then
+					button.Name:SetAlpha(self:Get("names") and 1 or 0)
+				end
 			end
 		end
 		Slots(self)
@@ -219,14 +351,84 @@ local function BarPart(key, bars, sideBySide)
 	return part
 end
 
+--[[ The totem bar is an older kind of the game's: buttons for the slots of each element, and on them the buttons that cast, in
+	pages. Only the slots are placed; the rest hangs on them. A totem that is down has a line and the time it has left. ]]
+local function TotemBar()
+	local bar = MultiCastActionBarFrame
+	if not bar then
+		return nil
+	end
+	bar:EnableMouse(false)
+	bar.actionButtons = {}
+	local slots = { MultiCastSlotButton1, MultiCastSlotButton2, MultiCastSlotButton3, MultiCastSlotButton4 }
+	local ends = { MultiCastSummonSpellButton, MultiCastRecallSpellButton }
+	for _, button in ipairs(ends) do
+		table.insert(bar.actionButtons, button)
+	end
+	for i = 1, 12 do
+		local button = _G["MultiCastActionButton" .. i]
+		button.overlayTex:SetAlpha(0)
+		button:ClearAllPoints()
+		button:SetAllPoints(slots[(i - 1) % 4 + 1])
+		table.insert(bar.actionButtons, button)
+	end
+	for _, slot in ipairs(slots) do
+		slot.background:SetAlpha(0)
+		slot.overlayTex:SetAlpha(0)
+		Empty(slot, bar)
+		local down = CreateFrame("Frame", nil, bar)
+		down:SetAllPoints(slot)
+		down:SetFrameLevel(slot:GetFrameLevel() + 20)
+		Line(down:CreateTexture(nil, "ARTWORK"))
+		local time = Style.LitText(down, "tiny", "lit", "CENTER")
+		time:SetPoint("CENTER")
+		down:SetAlpha(0)
+		slot.down = down
+		down.left = C_DurationUtil.CreateDurationTextBinding()
+		down.left:SetFormatter(UI.Auras.ShortTime())
+		down.left:SetFontString(time)
+	end
+	function bar:Slots()
+		local list = {}
+		for _, button in ipairs({ ends[1], slots[1], slots[2], slots[3], slots[4], ends[2] }) do
+			if button:IsShown() then
+				table.insert(list, button)
+			end
+		end
+		return list
+	end
+	local function Down()
+		for _, slot in ipairs(slots) do
+			local id = slot:GetID()
+			local there = false
+			if id > 0 then
+				there = GetTotemInfo(id)
+				slot.down.left:SetDuration(GetTotemDuration(id))
+				slot.down.left:SetEnabled(true)
+			end
+			slot.down:SetAlphaFromBoolean(type(there) ~= "nil" and there, 1, 0)
+		end
+	end
+	UI.RegisterEvent("PLAYER_TOTEM_UPDATE", Down)
+	Down()
+	local function Again() Parts.Apply("smallbar") end
+	hooksecurefunc("MultiCastSummonSpellButton_Update", Again)
+	hooksecurefunc("MultiCastRecallSpellButton_Update", Again)
+	return bar
+end
+
 UI.OnLogin(function()
 	local main = MainActionBar
 	local parts = {
-		BarPart("bars", { main, MultiBarBottomLeft, MultiBarBottomRight, MultiBar5, MultiBar6, MultiBar7 }),
-		BarPart("sidebars", { MultiBarRight, MultiBarLeft }, true),
+		BarPart("bars", { { main, MultiBarBottomLeft } }),
+		BarPart("barleft", { { MultiBarBottomRight } }),
+		BarPart("barright", { { MultiBarRight } }),
+		BarPart("sideright", { { MultiBarLeft }, { MultiBar5 } }, true),
+		BarPart("sideleft", { { MultiBar6 }, { MultiBar7 } }, true),
 	}
-	BarPart("petbar", { PetActionBar })
-	BarPart("stance", { StanceBar })
+	local small = BarPart("smallbar", { { PetActionBar }, { StanceBar }, { TotemBar() } })
+	-- With the mouse on one of them, the action bars and the small bar above them both show.
+	parts[1].hoverFrames, small.hoverFrames = { small.holder }, { parts[1].holder }
 
 	-- The main bar's own art. The bar itself must not catch clicks where it used to be.
 	main:EnableMouse(false)
@@ -247,12 +449,19 @@ UI.OnLogin(function()
 	NoDividers()
 
 	hooksecurefunc("ActionButton_UpdateRangeIndicator", function(button, checks, inRange)
+		if skinned[button] and button.HotKey then
+			button.tooFar = checks and not inRange or false
+			Wash(button)
+		end
+	end)
+	hooksecurefunc(ActionButtonSpellAlertManager, "ShowAlert", function(_, button)
 		if skinned[button] then
-			local far = checks and not inRange or false
-			if far ~= (button.tooFar or false) then
-				button.tooFar = far
-				Wash(button)
-			end
+			Alert(button, true)
+		end
+	end)
+	hooksecurefunc(ActionButtonSpellAlertManager, "HideAlert", function(_, button)
+		if skinned[button] then
+			Alert(button, false)
 		end
 	end)
 

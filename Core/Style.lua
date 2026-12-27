@@ -8,6 +8,8 @@ Look and shows everywhere. A colour is given by its name in Look, and follows th
 	UI.Style.Ground(text, "quiet", panelIsOn)   -- for a text that is one or the other
 	UI.Style.Bar(frame)                         -- a status bar: bar:Fill(value, max, instantly), bar:Colour("health")
 	UI.Style.Colour(region, "gold")
+	UI.Style.Meter(frame, { flip = true })      -- a bar of the new design, slanted and with light on its end
+	UI.Style.Tray(frame)                        -- solid black with round corners
 
 A picture made with Slice or Pill is drawn at a scale of its own, and so are its offsets: give it whole corners of
 another frame to stand on, not distances.
@@ -63,12 +65,14 @@ function Style.Pill(parent, layer, colour, height)
 	return texture
 end
 
-function Style.Panel(parent, around)
+-- colour: a dark one for a part that is the same in the light and the dark design.
+function Style.Panel(parent, around, colour)
 	local panel = CreateFrame("Frame", nil, parent)
 	panel:SetFrameLevel(parent:GetFrameLevel())
 	panel:SetAllPoints(around or parent)
-	panel.fill = Style.Sliced(panel, "BACKGROUND", "panel", "surface", -8)
-	panel.edge = Style.Sliced(panel, "BACKGROUND", "edge", "edge", -7)
+	panel.colour = colour or "surface"
+	panel.fill = Style.Sliced(panel, "BACKGROUND", "panel", panel.colour, -8)
+	panel.edge = Style.Sliced(panel, "BACKGROUND", "edge", colour and "darkEdge" or "edge", -7)
 	panels[#panels + 1] = panel
 	return panel
 end
@@ -149,6 +153,281 @@ function Style.Bar(parent, withTrail)
 	return bar
 end
 
+--[[ Meters: the bars of the player, the target, the nameplates and the casts. The game cuts and slants nothing by itself and won't
+	draw a gradient in a hidden colour, so a meter is layers that hang on the end of an invisible status bar: the first
+	colour, the second one fading in over it, light and shadow, and a triangle of the empty colour that cuts the end off. The
+	bar's own slanted ends are masks, as on the game's health bars.
+
+	meter = Style.Meter(frame, { flip = true, far = "thickMask", near = "thinMask" })   -- flip: it empties towards the right;
+	                                                                                 -- far, near: how its two ends are cut
+	meter:Layout(width, height, cut)       -- cut: how far the moving end leans in; 0 is straight
+	meter:Fill(value, max)                 meter:Paint(Look.meter.health)
+	meter:Light(0.6)                       -- the light on its end; none on a full or an empty bar
+	meter:Extra(heal, shield, max)         -- after WithExtra: healing on its way and a shield behind what is full ]]
+local Meter = {}
+Meter.Fill = function(self, value, max, instantly)
+	self:SetMinMaxValues(0, max)
+	self:SetValue(value, not instantly and ThePod.HasMotion() and STEP.ExponentialEaseOut or STEP.Immediate)
+end
+
+local function Tint(region, c)
+	region:SetVertexColor(c[1], c[2], c[3], c[4])
+end
+
+-- How wide the picture of an end is on a bar of this height.
+function Style.EndWidth(name, height)
+	local made = Look.ends[name]
+	return height * (Look.lean + 2 * made[2] / made[1])
+end
+
+function Style.End(parent, layer, name, colour, flip, sub)
+	local texture = Style.Texture(parent, layer, name, colour, sub)
+	if flip then
+		texture:SetTexCoord(1, 0, 0, 1)
+	end
+	return texture
+end
+
+-- On one side of a frame, as high as it is.
+function Style.PlaceEnd(texture, name, frame, side, height)
+	texture:ClearAllPoints()
+	texture:SetPoint("TOP" .. side, frame)
+	texture:SetPoint("BOTTOM" .. side, frame)
+	texture:SetWidth(Style.EndWidth(name, height))
+end
+
+function Meter:Paint(colours)
+	Tint(self.base, colours.from)
+	Tint(self.fade, colours.to)
+	for _, region in ipairs(self.emptied) do
+		Tint(region, colours.empty)
+	end
+end
+
+-- One colour that is itself hidden, so it can't be mixed: the empty part is black.
+function Meter:PaintPlain(r, g, b)
+	self:Paint({ from = { 0, 0, 0, 1 }, to = { 0, 0, 0, 1 }, empty = { 0, 0, 0, 1 } })
+	self.base:SetVertexColor(r, g, b)
+	self.fade:SetVertexColor(r, g, b)
+end
+
+-- Other colours when a hidden value says so, such as for a cast that can't be interrupted.
+function Meter:PaintFrom(hidden, colours, others)
+	local function either(region, key)
+		region:SetVertexColorFromBoolean(hidden, CreateColor(unpack(colours[key])), CreateColor(unpack(others[key])))
+	end
+	either(self.base, "from")
+	either(self.fade, "to")
+	for _, region in ipairs(self.emptied) do
+		either(region, "empty")
+	end
+end
+
+-- The colours for how much health is left. The game picks them, as the value is hidden from us.
+local byHealth
+function Meter:PaintByHealth(unit)
+	if not byHealth then
+		byHealth = {}
+		for _, key in ipairs({ "from", "to", "empty" }) do
+			local curve = C_CurveUtil.CreateColorCurve()
+			curve:SetType(Enum.LuaCurveType.Step)
+			for _, point in ipairs({ { 0, "low" }, { 0.25, "half" }, { 0.5, "health" } }) do
+				curve:AddPoint(point[1], CreateColor(unpack(Look.meter[point[2]][key])))
+			end
+			byHealth[key] = curve
+		end
+	end
+	self.base:SetVertexColor(UnitHealthPercent(unit, true, byHealth.from):GetRGB())
+	self.fade:SetVertexColor(UnitHealthPercent(unit, true, byHealth.to):GetRGB())
+	local empty = UnitHealthPercent(unit, true, byHealth.empty)
+	for _, region in ipairs(self.emptied) do
+		region:SetVertexColor(empty:GetRGB())
+	end
+end
+
+-- The light's strength for a share of the whole: none on an empty and on a full bar.
+local bySpark
+function Style.SparkCurve()
+	if not bySpark then
+		bySpark = C_CurveUtil.CreateCurve()
+		bySpark:SetType(Enum.LuaCurveType.Linear)
+		for _, point in ipairs({ { 0, 0 }, { 0.002, Look.spark.strength }, { 0.998, Look.spark.strength }, { 1, 0 } }) do
+			bySpark:AddPoint(point[1], point[2])
+		end
+	end
+	return bySpark
+end
+
+function Meter:Light(alpha)
+	self.spark:SetAlpha(alpha)
+end
+
+function Meter:Extra(heal, shield, max)
+	self.heal:SetMinMaxValues(0, max)
+	self.heal:SetValue(heal)
+	self.shield:SetMinMaxValues(0, max)
+	self.shield:SetValue(shield)
+end
+
+function Meter:Layout(width, height, cut)
+	self:SetSize(width, height)
+	for _, region in ipairs(self.slants) do
+		region:SetShown(cut > 0)
+		region:SetWidth(math.max(0.01, cut))
+	end
+	-- The light leans by where on the picture each corner is: the picture itself is straight and empty at its sides.
+	local long = Look.spark.width
+	local far = (long + cut) / long
+	self.spark:SetWidth(long + cut)
+	if self.flip then
+		self.spark:SetTexCoord(1, 0, far, 1, -cut / long, 0, 0, 1)
+	else
+		self.spark:SetTexCoord(-cut / long, 0, 0, 1, 1, 0, far, 1)
+	end
+	for side, mask in pairs(self.masks) do
+		Style.PlaceEnd(mask, mask.name, self, side, height)
+	end
+	if self.heal then
+		self.heal:SetSize(width, height)
+		self.shield:SetSize(width, height)
+		local lean = self.flip and cut or -cut
+		self.stripes:SetVertexOffset(2, lean, 0)
+		self.stripes:SetVertexOffset(4, lean, 0)
+	end
+end
+
+function Style.Meter(parent, how)
+	local meter = Mixin(CreateFrame("StatusBar", nil, parent), Meter)
+	meter.flip, meter.masks, meter.emptied, meter.slants = how.flip or false, {}, {}, {}
+	local near, far = meter.flip and "RIGHT" or "LEFT", meter.flip and "LEFT" or "RIGHT"
+	local level = meter:GetFrameLevel()
+	local drawn = {}
+	local function Draw(frame, layer, picture, colour, sub)
+		local texture = Style.Texture(frame, layer, picture, colour, sub)
+		table.insert(drawn, texture)
+		return texture
+	end
+
+	local function Invisible(bar)
+		bar:SetStatusBarTexture(Look.picture.white)
+		bar:SetStatusBarColor(1, 1, 1, 0)
+		bar:SetReverseFill(meter.flip)
+		return bar:GetStatusBarTexture()
+	end
+	-- A triangle against the end of what a bar has filled.
+	local function Slant(frame, filled, colour, sub)
+		local texture = Draw(frame, "ARTWORK", "slant", colour, sub)
+		if meter.flip then
+			texture:SetTexCoord(1, 0, 0, 1)
+		end
+		texture:SetPoint("TOP" .. far, filled, "TOP" .. far)
+		texture:SetPoint("BOTTOM" .. far, filled, "BOTTOM" .. far)
+		table.insert(meter.slants, texture)
+		if not colour then
+			table.insert(meter.emptied, texture)
+		end
+		return texture
+	end
+
+	local filled = Invisible(meter)
+	local empty = Draw(meter, "BACKGROUND")
+	empty:SetAllPoints(meter)
+	meter.emptied[1] = empty
+
+	-- Everything that moves, cut off at the bar's sides.
+	local clip = CreateFrame("Frame", nil, meter)
+	clip:SetAllPoints(meter)
+	clip:SetClipsChildren(true)
+	local layers = CreateFrame("Frame", nil, clip)
+	layers:SetAllPoints(meter)
+	layers:SetFrameLevel(level + 1)
+	for i, name in ipairs({ "base", "fade", "sheen" }) do
+		meter[name] = Draw(layers, "ARTWORK", name == "base" and "white" or name, nil, i)
+		meter[name]:SetAllPoints(filled)
+	end
+	if meter.flip then
+		meter.fade:SetTexCoord(1, 0, 0, 1)
+	end
+	Slant(layers, filled, nil, 4)
+
+	if how.extra then
+		local last = filled
+		for i, name in ipairs({ "heal", "shield" }) do
+			local bar = CreateFrame("StatusBar", nil, clip)
+			bar:SetFrameLevel(level + 1 + i)
+			bar:SetPoint("TOP" .. near, last, "TOP" .. far)
+			bar:SetPoint("BOTTOM" .. near, last, "BOTTOM" .. far)
+			meter[name] = bar
+			local after = Invisible(bar)
+			if name == "heal" then
+				Draw(bar, "ARTWORK", "white", "healing", 1):SetAllPoints(after)
+				Slant(bar, last, "healing", 1)
+				Slant(bar, after, nil, 2)
+			else
+				meter.stripes = Draw(bar, "ARTWORK", "stripes", nil, 1)
+				meter.stripes:SetTexture(Look.picture[meter.flip and "stripesLeft" or "stripes"], "REPEAT", "REPEAT")
+				meter.stripes:SetHorizTile(true)
+				meter.stripes:SetVertTile(true)
+				meter.stripes:SetAllPoints(after)
+			end
+			last = after
+		end
+	end
+
+	local lit = CreateFrame("Frame", nil, clip)
+	lit:SetAllPoints(meter)
+	lit:SetFrameLevel(level + 4)
+	meter.spark = Draw(lit, "ARTWORK", "spark")
+	meter.spark:SetBlendMode("ADD")
+	local out = Look.spark.width - Look.spark.before
+	meter.spark:SetPoint("TOP" .. far, filled, "TOP" .. far, meter.flip and -out or out, 0)
+	meter.spark:SetPoint("BOTTOM" .. far, filled, "BOTTOM" .. far, meter.flip and -out or out, 0)
+	meter.spark:SetAlpha(0)
+
+	-- What lies on the bar: its round corners, and the words.
+	meter.over = CreateFrame("Frame", nil, meter)
+	meter.over:SetAllPoints(meter)
+	meter.over:SetFrameLevel(level + 5)
+	if how.corners then
+		Style.Sliced(meter.over, "BORDER", "corners", "black")
+	end
+
+	-- A mask is only as wide as its end: beyond it on the bar's side its edge goes on, which hides nothing.
+	for side, name in pairs({ [near] = how.near or false, [far] = how.far or false }) do
+		if name then
+			local mask = meter:CreateMaskTexture()
+			mask:SetTexture(Look.picture[name .. (side == "LEFT" and "Left" or "")], "CLAMP", "CLAMP")
+			mask.name = name
+			meter.masks[side] = mask
+			for _, texture in ipairs(drawn) do
+				texture:AddMaskTexture(mask)
+			end
+		end
+	end
+	return meter
+end
+
+function Style.Tray(parent, around, picture)
+	local tray = Style.Sliced(parent, "BACKGROUND", picture or "panel", "black", -8)
+	tray:SetAllPoints(around or parent)
+	return tray
+end
+
+-- A round black plate with a number or a mark in it.
+function Style.Circle(parent, size, kind)
+	local circle = CreateFrame(kind or "Frame", nil, parent)
+	circle:SetSize(size, size)
+	circle.back = Style.Texture(circle, "BACKGROUND", "dot", "black")
+	circle.back:SetAllPoints()
+	circle.text = Style.Text(circle, "number", "lit", "CENTER")
+	circle.text:SetPoint("CENTER")
+	circle.mark = circle:CreateTexture(nil, "ARTWORK")
+	circle.mark:SetPoint("CENTER")
+	circle.mark:SetSize(Look.mark, Look.mark)
+	circle.mark:Hide()
+	return circle
+end
+
 -- A line around a region, inside its edge (outside it with a negative thickness).
 function Style.Outline(parent, around, colour, thickness)
 	local lines = {}
@@ -200,7 +479,7 @@ UI.RegisterMessage("SETTINGS", function(_, part)
 		Style.Colour(region, how[1], how[2])
 	end
 	for _, panel in ipairs(panels) do
-		Look.Set(panel.fill, "surface", panel.solid or UI.Settings.Get("hud", "glass") / 100)
+		Look.Set(panel.fill, panel.colour, panel.solid or UI.Settings.Get("hud", "glass") / 100)
 		panel.edge:SetAlpha(panel.solid or Style.PanelsOn() and 1 or 0)
 	end
 end)

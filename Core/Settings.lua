@@ -5,7 +5,8 @@ Settings: what the player can change, with what it is before they do. One table 
 	UI.Settings.Get("player", "health")        UI.Settings.Set("player", "health", 24)   -- tells everyone "SETTINGS", part, key
 
 Only what the player changed is saved, so a better default reaches everyone who has not touched it. Every part also
-has on, scale, and its place (point, x, y); parts the game keeps in place itself are marked fixed.
+has on, scale, and its place (point, x, y); parts the game keeps in place itself are marked fixed. The parts of the new
+design are marked pixels: their sizes and places are in pixels of a screen 1440 high (Look.Pixel), as the design gives them.
 ]]
 
 local _, UI = ...
@@ -19,8 +20,12 @@ local function slider(key, name, default, low, high, step, unit) return { key = 
 local function choice(key, name, default, ...) return { key = key, name = name, kind = "choice", default = default, choices = { ... } } end
 local function show(default) return choice("show", "Show", default, { ALWAYS, "Always" }, { FIGHT, "Fight or target" }, { HOVER, "On hover" }) end
 local function number(default) return choice("number", "Health number", default, { "none", "None" }, { "value", "Value" }, { "both", "Value and total" }, { "percent", "Percentage" }) end
-local function portrait(default) return choice("portrait", "Portrait", default, { "none", "None" }, { "square", "Square" }, { "round", "Round" }) end
+local function numbers() return choice("numbers", "Health and power numbers", "hover", { "hover", "On hover" }, { "always", "Always" }, { "never", "Never" }) end
 local PANEL = switch("panel", "Background", true)
+local function slots(when, size, perRow)
+	return { show(when), slider("slot", "Slot size", size, 24, 64, 2), slider("gap", "Gap", 4, 0, 16), slider("perRow", "Slots in a row", perRow, 1, 12), switch("keys", "Keys", true),
+		switch("names", "Macro names", false), switch("empty", "Empty slots", true), PANEL }
+end
 
 -- How large a part is, for those that can be moved.
 Settings.SIZE = slider("scale", "Size", 100, 50, 200, 5, "%")
@@ -31,15 +36,13 @@ Settings.WHOLE = { key = "hud", name = "Whole HUD", options = {
 } }
 
 Settings.PARTS = {
-	{ key = "player", name = "Player", on = true, point = "TOPLEFT", x = 24, y = -24, options = {
-		show(FIGHT), slider("width", "Width", 280, 160, 480, 4), slider("health", "Health height", 24, 4, 48, 2), slider("power", "Power height", 16, 0, 32, 2),
-		portrait("none"), switch("name", "Name", true), switch("level", "Level", true), number("both"), switch("powerNumber", "Power number", true),
-		switch("classColour", "Class colour", true), switch("combo", "Combo points", true), PANEL } },
-	{ key = "target", name = "Target", on = true, point = "TOPLEFT", x = 312, y = -24, options = {
-		show(ALWAYS), slider("width", "Width", 280, 160, 480, 4), slider("health", "Health height", 24, 4, 48, 2), slider("power", "Power height", 16, 0, 32, 2),
-		portrait("none"), switch("name", "Name", true), switch("level", "Level", true), number("percent"), switch("powerNumber", "Power number", true),
-		switch("classColour", "Class colour", true), switch("debuffs", "Debuffs", true), switch("mine", "Only my debuffs", false), switch("buffs", "Buffs", true),
-		slider("icon", "Buff size", 24, 16, 48, 2), PANEL } },
+	{ key = "player", name = "Player", on = true, pixels = true, point = "BOTTOM", x = -314, y = 312, options = {
+		show(FIGHT), slider("width", "Width", 288, 220, 480, 4), slider("health", "Health height", 36, 20, 60, 2), slider("power", "Power height", 12, 0, 24, 2),
+		numbers(), switch("portrait", "Portrait", true), switch("name", "Name", true), switch("level", "Level", true), switch("cast", "Cast bar", true), switch("combo", "Combo points", true) } },
+	{ key = "target", name = "Target", on = true, pixels = true, point = "BOTTOM", x = 314, y = 312, options = {
+		show(ALWAYS), slider("width", "Width", 288, 220, 480, 4), slider("health", "Health height", 36, 20, 60, 2), slider("power", "Power height", 12, 0, 24, 2),
+		numbers(), switch("portrait", "Portrait", true), switch("name", "Name", true), switch("level", "Level", true), switch("cast", "Cast bar", true), switch("dragon", "Dragon for elites", true),
+		switch("debuffs", "Debuffs", true), switch("mine", "Only my debuffs", false), switch("buffs", "Buffs", true), slider("icon", "Buff size", 24, 16, 40, 2) } },
 	{ key = "targettarget", name = "Target's target", on = true, point = "TOPLEFT", x = 600, y = -24, options = {
 		show(ALWAYS), slider("width", "Width", 160, 100, 320, 4), slider("health", "Health height", 8, 4, 40, 2), number("percent"), switch("classColour", "Class colour", true), PANEL } },
 	{ key = "focus", name = "Focus", on = true, point = "TOPLEFT", x = 600, y = -76, options = {
@@ -53,27 +56,22 @@ Settings.PARTS = {
 	{ key = "auras", name = "Buffs and debuffs", on = true, point = "TOPLEFT", x = 24, y = -116, options = {
 		show(ALWAYS), switch("buffs", "Buffs", true), switch("debuffs", "Debuffs", true), slider("icon", "Icon size", 40, 20, 56, 2), slider("perRow", "Icons in a row", 6, 4, 20),
 		slider("rows", "Rows of buffs", 2, 1, 4), switch("time", "Time left", true) } },
-	{ key = "cast", name = "Your cast bar", on = true, point = "BOTTOM", x = 0, y = 224, options = {
-		slider("width", "Width", 320, 160, 560, 4), slider("height", "Height", 24, 4, 40, 2), switch("icon", "Icon", true), switch("name", "Name", true), switch("time", "Time left", true), PANEL } },
-	{ key = "targetcast", name = "Target's cast bar", on = true, point = "BOTTOM", x = 0, y = 272, options = {
-		slider("width", "Width", 320, 160, 560, 4), slider("height", "Height", 24, 4, 40, 2), switch("icon", "Icon", true), switch("name", "Name", true), switch("time", "Time left", true), PANEL } },
-	{ key = "bars", name = "Action bars", on = true, point = "BOTTOM", x = 0, y = 32, options = {
-		show(FIGHT), slider("slot", "Slot size", 40, 24, 64, 2), slider("gap", "Gap", 4, 0, 16), slider("perRow", "Slots in a row", 12, 4, 12), switch("keys", "Keys", true),
-		switch("names", "Macro names", false), switch("empty", "Empty slots", true), PANEL } },
-	{ key = "sidebars", name = "Side bars", on = false, point = "RIGHT", x = -24, y = 0, options = {
-		show(FIGHT), slider("slot", "Slot size", 40, 24, 64, 2), slider("gap", "Gap", 4, 0, 16), slider("perRow", "Slots in a row", 1, 1, 12), switch("keys", "Keys", true),
-		switch("names", "Macro names", false), switch("empty", "Empty slots", true), PANEL } },
-	{ key = "petbar", name = "Pet bar", on = true, point = "BOTTOM", x = 0, y = 180, options = {
-		show(FIGHT), slider("slot", "Slot size", 24, 16, 56, 2), slider("gap", "Gap", 4, 0, 16), slider("perRow", "Slots in a row", 10, 1, 10), switch("keys", "Keys", false), PANEL } },
-	{ key = "stance", name = "Stance bar", on = true, point = "BOTTOM", x = -312, y = 32, options = {
-		show(FIGHT), slider("slot", "Slot size", 24, 16, 56, 2), slider("gap", "Gap", 4, 0, 16), slider("perRow", "Slots in a row", 2, 1, 10), switch("keys", "Keys", false), PANEL } },
-	{ key = "plates", name = "Enemy health bars", on = true, fixed = true, options = {
-		slider("width", "Width", 160, 80, 280, 4), slider("height", "Health height", 8, 4, 28, 2), switch("level", "Level", true), number("none"), switch("cast", "Cast bars", true),
-		switch("debuffs", "My debuffs", true), slider("icon", "Debuff size", 24, 16, 40, 2), switch("friends", "Friendly names", true) } },
-	{ key = "map", name = "Map", on = true, point = "TOPRIGHT", x = -24, y = -24, options = {
-		slider("size", "Map size", 240, 140, 400, 4), switch("round", "Round", true), switch("zone", "Area name", true), switch("clock", "Clock", true), switch("coords", "Coordinates", false), PANEL } },
-	{ key = "chat", name = "Chat", on = true, point = "BOTTOMLEFT", x = 24, y = 32, options = {
-		slider("width", "Width", 480, 280, 900, 10), slider("height", "Height", 200, 80, 600, 10), PANEL } },
+	{ key = "bars", name = "Action bars 1 and 2", on = true, pixels = true, point = "BOTTOM", x = 0, y = 24, options = slots(FIGHT, 40, 12) },
+	{ key = "barleft", name = "Action bar 3", on = true, pixels = true, point = "BOTTOM", x = -416, y = 24, options = slots(HOVER, 40, 6) },
+	{ key = "barright", name = "Action bar 4", on = true, pixels = true, point = "BOTTOM", x = 416, y = 24, options = slots(HOVER, 40, 6) },
+	{ key = "smallbar", name = "Pet, stance and totem bar", on = true, pixels = true, point = "BOTTOM", x = 0, y = 124, options = {
+		show(FIGHT), slider("slot", "Slot size", 28, 20, 56, 2), slider("gap", "Gap", 4, 0, 16), slider("perRow", "Slots in a row", 10, 1, 10), switch("keys", "Keys", false), PANEL } },
+	-- Off until they are wanted. The first of each pair is the outer one, whatever side it is on.
+	{ key = "sideright", name = "Action bars 5 and 6", on = false, pixels = true, point = "RIGHT", x = -24, y = 0, options = slots(HOVER, 36, 1) },
+	{ key = "sideleft", name = "Action bars 7 and 8", on = false, pixels = true, point = "LEFT", x = 24, y = 0, options = slots(HOVER, 36, 1) },
+	{ key = "plates", name = "Nameplates", on = true, fixed = true, options = {
+		slider("width", "Width", 160, 100, 280, 4), slider("height", "Health height", 12, 8, 28, 2), slider("others", "Strength when not your target", 60, 20, 100, 5, "%"), switch("level", "Level", true),
+		switch("cast", "Cast bars", true), switch("debuffs", "My debuffs", true), switch("control", "Crowd control", true), slider("icon", "Debuff size", 24, 16, 40, 2),
+		switch("quest", "Quest progress", true), switch("threat", "Threat colours in a group", true), switch("friends", "Friendly names", true) } },
+	{ key = "map", name = "Map", on = true, pixels = true, point = "TOPRIGHT", x = -24, y = -24, options = {
+		slider("size", "Map size", 256, 160, 400, 4), switch("zone", "Area name", true), switch("clock", "Clock", true), switch("group", "Group in class colours", true) } },
+	{ key = "chat", name = "Chat", on = true, pixels = true, point = "BOTTOMLEFT", x = 24, y = 24, options = {
+		slider("width", "Width", 480, 280, 900, 10), slider("height", "Height", 228, 120, 600, 4), switch("time", "Times", true), PANEL } },
 	{ key = "xp", name = "Experience", on = true, fixed = true, options = { slider("height", "Height", 4, 2, 16), switch("text", "Text", true) } },
 	{ key = "menu", name = "Menu and bag buttons", on = true, fixed = true, options = { show(HOVER), PANEL } },
 }
@@ -93,9 +91,17 @@ local saved = {}
 
 function Settings.Load()
 	TheInterfacePodDB = type(TheInterfacePodDB) == "table" and TheInterfacePodDB or {}
-	TheInterfacePodDB.version = 1
 	TheInterfacePodDB.parts = type(TheInterfacePodDB.parts) == "table" and TheInterfacePodDB.parts or {}
 	saved = TheInterfacePodDB.parts
+	-- The second version has other sizes and places for the parts that were redrawn: what was chosen for the old ones doesn't fit.
+	if TheInterfacePodDB.version ~= 2 then
+		for key in pairs(saved) do
+			if not parts[key] or parts[key].pixels or key == "plates" then
+				saved[key] = nil
+			end
+		end
+		TheInterfacePodDB.version = 2
+	end
 	-- These two are The Pod's now, for all of the addons. What was chosen here goes on there.
 	local hud = saved.hud or {}
 	ThePod.AdoptSettings({ theme = hud.light and "light" or nil, motion = hud.motion })

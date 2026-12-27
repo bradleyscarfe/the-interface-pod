@@ -2,10 +2,13 @@
 Plates: the bars over enemies' heads, and the names over friends'. Each hangs on the game's own nameplate, which keeps
 its place and its clicks and is made invisible. Nameplates the game forbids addons to touch (friends' in dungeons)
 stay as they are.
+
+Your target has a light blue border and is at full strength; the others are fainter until the mouse is over them. In a
+group and a fight, the bars say who the enemy is after, and all are at full strength.
 ]]
 
 local _, UI = ...
-local Style, Look, Parts, Settings, Units = UI.Style, UI.Look, UI.Parts, UI.Settings, UI.Units
+local Style, Look, Anim, Parts, Settings, Units = UI.Style, UI.Look, UI.Anim, UI.Parts, UI.Settings, UI.Units
 
 local plates = {} -- by the game's nameplate frame
 local shown = {} -- by unit
@@ -39,11 +42,20 @@ function Plate:Friend()
 			self.friend:SetTextColor(colour:GetRGB())
 		end
 		self.friend:SetFormattedText("%s | %s", UnitEffectiveLevel(unit), name)
-		self.role:SetText((GetGuildInfo(unit)))
+		local guild = GetGuildInfo(unit)
+		self:Role(guild)
 	else
-		self.friend:SetTextColor(unpack(Look.Colour("friendlyName")))
+		self.friend:SetTextColor(unpack(Look.Colour("npc")))
 		self.friend:SetText(name)
-		self.role:SetText(self:Title())
+		self:Role(self:Title())
+	end
+end
+
+function Plate:Role(words)
+	if type(words) == "nil" then
+		self.role:SetText("")
+	else
+		self.role:SetFormattedText("<%s>", words)
 	end
 end
 
@@ -52,57 +64,136 @@ function Plate:Title()
 	local data = C_TooltipInfo.GetUnit(self.unit)
 	local line = data and data.lines and data.lines[2]
 	local text = line and line.leftText
-	if type(text) == "nil" or UI.issecret(text) or text:find(LEVEL, 1, true) then
-		return ""
+	if type(text) ~= "nil" and not UI.issecret(text) and text ~= "" and not text:find(LEVEL, 1, true) then
+		return text
 	end
-	return text
+end
+
+-- How close this one is to attacking you, from 0 to 3; nothing when it isn't fighting your group or the game won't say.
+function Plate:Danger()
+	local threat = UnitThreatSituation("player", self.unit)
+	if type(threat) ~= "nil" and not UI.issecret(threat) then
+		return threat
+	end
 end
 
 function Plate:Health(instantly)
 	local unit = self.unit
 	self.health:Fill(UnitHealth(unit), UnitHealthMax(unit), instantly)
-	self.health:SetStatusBarColor(Units.HealthColour(unit, true))
-	Units.WriteHealth(self.number, unit, Get("number"))
+	self.health:Light(UnitHealthPercent(unit, true, Style.SparkCurve()))
+end
+
+-- Who it is: a player's class, how it feels about you, or how close it is to attacking you.
+function Plate:Colours()
+	local danger = self:Danger()
+	self.alarmed = danger and Get("threat") and IsInGroup() and UnitAffectingCombat("player") or false
+	if self.alarmed then
+		self.health:Paint(Look.MeterOf(unpack(Look.threat[danger])))
+	else
+		local r, g, b = Units.RingColour(self.unit)
+		if UI.issecret(r) then -- a colour that can't be mixed: the same at both ends, on black
+			self.health:PaintPlain(r, g, b)
+		else
+			self.health:Paint(Look.MeterOf(r, g, b))
+		end
+	end
+	Style.Colour(self.name, not self.alarmed and danger and danger >= 2 and "attacker" or "lit")
+	self:Strength()
 end
 
 function Plate:Names()
 	local unit = self.unit
 	self.name:SetText((UnitName(unit)))
-	local kind = Units.Kind(unit)
-	self.level:SetText(Get("level") and (not kind or kind[1] ~= "boss") and UnitEffectiveLevel(unit) or "")
-	Units.Mark(self.kind, kind)
+	local rank = UnitEffectiveLevel(unit) <= 0 and "worldboss" or UnitClassification(unit)
+	local boss, elite, rare = rank == "worldboss", rank == "elite", rank == "rare" or rank == "rareelite"
+	local level = self.level
+	level.text:SetText(not boss and UnitEffectiveLevel(unit) or "")
+	level.mark:SetShown(boss)
+	level.ring:SetShown(boss or elite or rare)
+	Style.Colour(level.ring, rare and "rankSilver" or "rankGold")
 	Units.RaidMark(self.raid, unit)
-	local taken = self.level:GetStringWidth()
-	taken = taken > 0 and taken + Look.gap or 0
-	for _, mark in ipairs({ self.kind, self.raid }) do
-		if mark:IsShown() then
-			mark:ClearAllPoints()
-			mark:SetPoint("BOTTOMRIGHT", self.health, "TOPRIGHT", -taken, 2)
-			taken = taken + Look.mark + Look.gap
-		end
-	end
-	self.name:SetWidth(math.max(20, Get("width") - taken))
+	self:Signs()
 end
 
--- A red name for someone who is after you.
-function Plate:Threat()
-	local threat = UnitThreatSituation("player", self.unit)
-	local after = not UI.issecret(threat) and threat and threat >= 2
-	Style.Colour(self.name, after and "attacker" or "lit")
+-- What is still needed for a quest: "3/8", or nothing but the sign when the game gives no numbers.
+function Plate:Quest()
+	self.quested, self.needed = false, ""
+	if Get("quest") and not UnitIsPlayer(self.unit) and C_QuestLog.UnitIsRelatedToActiveQuest(self.unit) then
+		local data = C_TooltipInfo.GetUnit(self.unit)
+		for _, line in ipairs(data and data.lines or {}) do
+			local text = line.type == Enum.TooltipDataLineType.QuestObjective and line.leftText
+			if text and not UI.issecret(text) and not UI.issecret(line.completed) and not line.completed then
+				self.quested = true
+				self.needed = text:match("%d+%s*/%s*%d+") or self.needed
+			end
+		end
+	end
+	self:Signs()
+end
+
+-- Left of the level, from the right: the quest's sign, how many, and the raid mark.
+function Plate:Signs()
+	local gap = Look.plate.signGap
+	local left = -Look.plate.levelOut - Look.plate.gap
+	local sign, count = self.sign, self.count
+	sign:SetShown(self.quested or false)
+	count:SetShown(self.quested or false)
+	if self.quested then
+		sign:ClearAllPoints()
+		sign:SetPoint("CENTER", self.body, "LEFT", left - 3, 0)
+		left = left - 6 - gap
+		count:SetText(self.needed)
+		count:ClearAllPoints()
+		count:SetPoint("RIGHT", self.body, "LEFT", left, 0)
+		local width = self.needed ~= "" and count:GetStringWidth() or 0
+		left = width > 0 and left - width - gap or left
+	end
+	self.raid:ClearAllPoints()
+	self.raid:SetPoint("RIGHT", self.body, "LEFT", left, 0)
 end
 
 function Plate:Target()
-	self.gold:SetShown(UnitExists("target") and C_NamePlate.GetNamePlateForUnit("target") == self.base)
+	self.chosen = UnitExists("target") and C_NamePlate.GetNamePlateForUnit("target") == self.base
+	local colour = self.chosen and "picked" or "black"
+	for _, piece in ipairs(self.border) do
+		Style.Colour(piece, colour)
+	end
+	self:Strength()
+end
+
+function Plate:Strength(instantly)
+	local strength = (self.chosen or self.over or self.alarmed) and 1 or Get("others") / 100
+	if strength ~= self.strength or instantly then
+		self.strength = strength
+		Anim.Fade(self.bars, strength, instantly and 0 or nil)
+	end
 end
 
 function Plate:Layout()
-	local width, height = Get("width"), Get("height")
-	local line = Look.header.small + 2
-	self:SetSize(width, height + line)
-	self.health:SetSize(width, height)
-	self.cast:Layout(width, math.max(Look.numberInside, height), { name = true, time = true })
-	self.auras:SetIcons(Get("icon"), math.max(1, math.floor((width + Look.gap) / (Get("icon") + Look.gap))))
-	self.auras:Place("BOTTOMLEFT", self.name, "TOPLEFT", 0, 4)
+	local look, lean = Look.plate, Look.lean
+	local width, health = Get("width"), Get("height")
+	local border = look.border
+	local height = health + 2 * border
+	self.body:SetSize(width, height)
+	local ends = Style.EndWidth("plateEnd", height)
+	Style.PlaceEnd(self.border[1], "plateEnd", self.body, "LEFT", height)
+	Style.PlaceEnd(self.border[2], "plateEnd", self.body, "RIGHT", height)
+	self.border[3]:SetPoint("TOPLEFT", ends, 0)
+	self.border[3]:SetPoint("BOTTOMRIGHT", -ends, 0)
+	local inset = lean * border + border * math.sqrt(1 + lean * lean)
+	self.health:SetPoint("TOPLEFT", inset, -border)
+	self.health:Layout(width - 2 * inset, health, lean * health)
+	self.level:SetShown(Get("level"))
+
+	-- The cast bar is as far in on the left as on the design's page, and grows with the bar.
+	local cast = width * look.castWidth / 160 - 2 * border
+	self.cast:Layout(cast, look.cast, border, look.castPad)
+	self.cast:SetPoint("TOPLEFT", self.body, "BOTTOMLEFT", look.castX, -look.castGap)
+	for _, row in ipairs({ self.auras, self.control }) do
+		row:SetIcons(Get("icon"), math.max(1, math.floor((width + look.gap) / (Get("icon") + look.gap))))
+	end
+	self.auras:Place("BOTTOM", self.name, "TOP", 0, look.gap)
+	self.control:Place("LEFT", self.body, "RIGHT", look.gap, 0)
 end
 
 function Plate:Meet(unit)
@@ -119,24 +210,32 @@ function Plate:Meet(unit)
 	if friend then
 		self.cast:SetUnit(nil)
 		self.auras:SetUnit(nil)
+		self.control:SetUnit(nil)
 		self:Friend()
 	else
-		for _, event in ipairs({ "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_FLAGS", "UNIT_LEVEL", "UNIT_CLASSIFICATION_CHANGED", "UNIT_THREAT_LIST_UPDATE" }) do
+		for _, event in ipairs({ "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_FLAGS", "UNIT_LEVEL", "UNIT_CLASSIFICATION_CHANGED", "UNIT_THREAT_LIST_UPDATE", "UNIT_THREAT_SITUATION_UPDATE" }) do
 			self:RegisterUnitEvent(event, unit)
 		end
 		self:Layout()
 		self:Health(true)
 		self:Names()
-		self:Threat()
+		self:Quest()
+		self:Colours()
 		self:Target()
+		self:Strength(true)
 		self.cast:SetUnit(Get("cast") and unit or nil)
 		self.auras:SetUnit(unit)
-		self.auras:Enable("mine", Get("debuffs"))
+		-- Crowd control has its own place beside the bar.
+		self.auras:Enable("mine", Get("debuffs") and not Get("control"))
+		self.auras:Enable("rest", Get("debuffs") and Get("control"))
+		self.control:SetUnit(unit)
+		self.control:Enable("control", Get("control"))
 	end
 	self:Show()
 end
 
-local ANSWER = { UNIT_HEALTH = "Health", UNIT_MAXHEALTH = "Health", UNIT_FLAGS = "Health", UNIT_LEVEL = "Names", UNIT_CLASSIFICATION_CHANGED = "Names", UNIT_THREAT_LIST_UPDATE = "Threat" }
+local ANSWER = { UNIT_HEALTH = "Health", UNIT_MAXHEALTH = "Health", UNIT_FLAGS = "Colours", UNIT_LEVEL = "Names", UNIT_CLASSIFICATION_CHANGED = "Names", 
+	UNIT_THREAT_LIST_UPDATE = "Colours", UNIT_THREAT_SITUATION_UPDATE = "Colours" }
 local function OnEvent(self, event)
 	if event == "UNIT_FACTION" or event == "UNIT_NAME_UPDATE" then
 		self:Meet(self.unit)
@@ -145,40 +244,52 @@ local function OnEvent(self, event)
 	end
 end
 
+local function Scale(plate)
+	plate:SetScale(UIParent:GetEffectiveScale() * Look.Pixel())
+end
+
 local function New(base)
+	local look = Look.plate
 	local plate = Mixin(CreateFrame("Frame", nil, base), Plate)
 	plate.base = base
 	-- As large as the rest of the HUD, whatever size the game gives its nameplates.
 	plate:SetIgnoreParentScale(true)
-	plate:SetScale(UIParent:GetEffectiveScale())
+	Scale(plate)
 	plate:SetPoint("CENTER", base)
 	plate:SetSize(1, 1)
 	local bars = CreateFrame("Frame", nil, plate)
 	bars:SetAllPoints()
 	plate.bars = bars
-	plate.health = Style.Bar(bars, true)
-	plate.health:SetPoint("BOTTOM")
-	plate.gold = Style.Outline(plate.health, plate.health, "gold", -1)
-	plate.name = Style.LitText(bars, "small")
-	plate.name:SetPoint("BOTTOMLEFT", plate.health, "TOPLEFT", 0, 2)
-	plate.level = Style.LitText(bars, "number", "lit", "RIGHT")
-	plate.level:SetPoint("BOTTOMRIGHT", plate.health, "TOPRIGHT", 0, 3)
-	local over = CreateFrame("Frame", nil, plate.health)
-	over:SetAllPoints()
-	plate.number = Style.LitText(over, "number", "lit", "CENTER")
-	plate.number:SetPoint("CENTER")
-	plate.kind = bars:CreateTexture(nil, "OVERLAY")
-	plate.raid = bars:CreateTexture(nil, "OVERLAY")
+	local body = CreateFrame("Frame", nil, bars)
+	body:SetPoint("CENTER")
+	plate.body = body
+	plate.health = Style.Meter(body, { near = "thinMask", far = "thinMask" })
+	-- Black, or light blue around your target: both ends and the middle.
+	plate.border = { Style.End(body, "BACKGROUND", "plateEnd", "black", true), Style.End(body, "BACKGROUND", "plateEnd", "black"), Style.Texture(body, "BACKGROUND", "white", "black") }
+
+	plate.level = Style.Circle(body, look.level)
+	plate.level:SetFrameLevel(body:GetFrameLevel() + 8)
+	plate.level:SetPoint("LEFT", -look.levelOut, 0)
+	plate.level.ring = Style.Texture(plate.level, "BORDER", "plateRing", "rankGold")
+	plate.level.ring:SetAllPoints()
+	plate.level.mark:SetTexture(Look.picture.boss)
+	Style.Colour(plate.level.mark, "mark")
+
+	plate.name = Style.LitText(bars, "label", "lit", "CENTER")
+	plate.name:SetPoint("BOTTOM", body, "TOP", 0, 1)
+	plate.sign = Style.Texture(body, "OVERLAY", "quest", "quest")
+	plate.sign:SetSize(look.mark, look.mark)
+	plate.count = Style.LitText(body, "count", "quest", "RIGHT")
+	plate.raid = body:CreateTexture(nil, "OVERLAY")
 	plate.raid:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
-	plate.kind:SetSize(Look.mark, Look.mark)
-	plate.raid:SetSize(Look.mark, Look.mark)
-	plate.cast = UI.Cast.New(bars)
-	plate.cast:SetPoint("TOP", plate.health, "BOTTOM", 0, -4)
-	plate.auras = UI.Auras.New(bars, "none", { { key = "mine", filter = "HARMFUL|PLAYER", max = 6 } }, { base = 24, gap = Look.gap })
+	plate.raid:SetSize(look.mark, look.mark)
+	plate.cast = UI.Cast.New(body, { corner = "small", locked = "plateLocked" })
+	plate.auras = UI.Auras.New(bars, "none", { { key = "mine", filter = "HARMFUL|PLAYER", max = 6 }, { key = "rest", filter = "HARMFUL|PLAYER|!CROWD_CONTROL", max = 6 } }, { base = 24, gap = look.gap, plate = true })
+	plate.control = UI.Auras.New(bars, "none", { { key = "control", filter = "HARMFUL|CROWD_CONTROL", max = 2 } }, { base = 24, gap = look.gap, plate = true })
 	plate.friend = Style.LitText(plate, "label", "lit", "CENTER")
 	plate.friend:SetPoint("BOTTOM", plate, "CENTER")
-	plate.role = Style.LitText(plate, "small", "lit", "CENTER")
-	plate.role:SetPoint("TOP", plate.friend, "BOTTOM", 0, -1)
+	plate.role = Style.LitText(plate, "tiny", "lit", "CENTER")
+	plate.role:SetPoint("TOP", plate.friend, "BOTTOM", 0, -2)
 	plate:SetScript("OnEvent", OnEvent)
 	plates[base] = plate
 	return plate
@@ -186,7 +297,7 @@ end
 
 local function Added(unit)
 	local base = C_NamePlate.GetNamePlateForUnit(unit)
-	if not base or UnitIsUnit(unit, "player") == true then
+	if not base or Units.IsYou(unit) then
 		return
 	end
 	local plate = plates[base] or New(base)
@@ -202,6 +313,8 @@ local function Removed(unit)
 		plate:UnregisterAllEvents()
 		plate.cast:SetUnit(nil)
 		plate.auras:SetUnit(nil)
+		plate.control:SetUnit(nil)
+		plate.over = false
 		plate:Hide()
 		HideTheGames(plate.base, false)
 	end
@@ -209,6 +322,15 @@ end
 
 UI.OnLogin(function()
 	local part = Parts.New("plates")
+	local function Enemies(method)
+		return function()
+			for _, plate in pairs(shown) do
+				if not plate.isFriend then
+					plate[method](plate)
+				end
+			end
+		end
+	end
 	function part:Update()
 		for _, base in ipairs(C_NamePlate.GetNamePlates()) do
 			local unit = base.unitToken
@@ -226,21 +348,51 @@ UI.OnLogin(function()
 		end
 	end)
 	UI.RegisterEvent("NAME_PLATE_UNIT_REMOVED", function(_, unit) Removed(unit) end)
-	UI.RegisterEvent("PLAYER_TARGET_CHANGED", function()
-		for _, plate in pairs(shown) do
-			plate:Target()
+	UI.RegisterEvent("PLAYER_TARGET_CHANGED", Enemies("Target"))
+	UI.RegisterEvent("RAID_TARGET_UPDATE", Enemies("Names"))
+	for _, event in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "GROUP_ROSTER_UPDATE" }) do
+		UI.RegisterEvent(event, Enemies("Colours"))
+	end
+
+	-- The quest log tells of every change many times; one look at the enemies after it is enough.
+	local asked = false
+	UI.RegisterEvent("QUEST_LOG_UPDATE", function()
+		if not asked then
+			asked = true
+			C_Timer.After(0.3, function()
+				asked = false
+				Enemies("Quest")()
+			end)
 		end
 	end)
-	UI.RegisterEvent("RAID_TARGET_UPDATE", function()
-		for _, plate in pairs(shown) do
-			if not plate.isFriend then
-				plate:Names()
+
+	-- The game says when the mouse comes to someone, not when it leaves them.
+	local under
+	local function Mouse()
+		local base = UnitExists("mouseover") and C_NamePlate.GetNamePlateForUnit("mouseover")
+		if base ~= under then
+			for _, one in ipairs({ under or false, base or false }) do
+				local plate = one and plates[one]
+				if plate then
+					plate.over = one == base
+					plate:Strength()
+				end
 			end
+			under = base
+		end
+	end
+	UI.RegisterEvent("UPDATE_MOUSEOVER_UNIT", Mouse)
+	C_Timer.NewTicker(0.1, function()
+		if under then
+			Mouse()
 		end
 	end)
-	UI.RegisterEvent("UI_SCALE_CHANGED", function()
-		for _, plate in pairs(plates) do
-			plate:SetScale(UIParent:GetEffectiveScale())
-		end
-	end)
+
+	for _, event in ipairs({ "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }) do
+		UI.RegisterEvent(event, function()
+			for _, plate in pairs(plates) do
+				Scale(plate)
+			end
+		end)
+	end
 end)

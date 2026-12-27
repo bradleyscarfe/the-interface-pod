@@ -7,9 +7,8 @@ local _, UI = ...
 local Settings = UI.Settings
 
 local PAGES = {
-	{ key = "frames", title = "Frames", icon = "columns", parts = { "player", "target", "targettarget", "focus", "pet", "party", "plates" } },
-	{ key = "casts", title = "Casts and auras", icon = "automation", parts = { "cast", "targetcast", "auras" } },
-	{ key = "bars", title = "Action bars", icon = "use", parts = { "bars", "sidebars", "petbar", "stance", "menu" } },
+	{ key = "frames", title = "Frames", icon = "columns", parts = { "player", "target", "targettarget", "focus", "pet", "party", "plates", "auras" } },
+	{ key = "bars", title = "Action bars", icon = "use", parts = { "bars", "barleft", "barright", "smallbar", "sideright", "sideleft", "menu" } },
 	{ key = "map", title = "Map and chat", icon = "map", parts = { "map", "chat", "xp" } },
 }
 local TYPES = { switch = "toggle", slider = "slider", choice = "choice" }

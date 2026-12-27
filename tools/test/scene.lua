@@ -1,66 +1,94 @@
--- What The Pod's preview.py draws of the HUD. From the repo's root:
--- python3 ../the-pod/tools/test/preview.py tools/test/scene.lua out.png <fight|rest|edit|edit:part>
--- SET="player.portrait=round hud.glass=100" and THEME=light in front change settings first.
--- What there is to see: "fight" (you, a target, a party, casts), "rest" (nothing going on), or "edit" and
--- "edit:<part>" (move mode, on a part's page).
+--[[
+What preview.py paints: the HUD as on the page "Together" of its design.
+
+"fight": you, a target and three nameplates, both casting; "rest": nothing going on; "bars": every action bar;
+"chat": the mouse on the chat and
+something being typed; "scrolled": the chat scrolled back; "edit" and "edit:<part>": move mode, on a part's page.
+]]
 return function(game, scene)
 	local units = game.units
-	units.player = { name = "Zanju", class = "HUNTER", player = true, level = 52, health = 2684, max = 3312, power = 1640, powerMax = 2480, powerType = "MANA", heal = 300,
-		buffs = { { time = "28m" }, { time = "4m" }, { time = "12m" }, { time = "58s", count = 3 }, {}, { time = "1h" }, { time = "9m" } }, debuffs = { { kind = "Curse", time = "9s", count = 2 }, { kind = "Poison", time = "14s" } } }
+	units.player = { name = "Zanju", class = "HUNTER", player = true, level = 52, health = 2684, max = 3312, power = 1640, powerMax = 2480, powerType = "MANA", at = { 0, 0 },
+		buffs = { { time = "28m", icon = 1 }, { time = "4m", icon = 2 }, { time = "1h", icon = 3 } }, debuffs = {} }
 	for i = 1, 36 do
-		if i ~= 11 and i ~= 23 and i < 34 then
-			game.actions[i] = { usable = i ~= 6, noPower = i == 6 }
+		if i ~= 11 and i ~= 23 then
+			game.actions[i] = { usable = i ~= 6 and i ~= 7, noPower = i == 6 }
 		end
 	end
-	game.rested, game.mail = 260, true
+	game.mail, game.resting = true, scene == "rest"
 	ThePodDB = { theme = os.getenv("THEME") }
 	game.load("ThePod", os.getenv("THE_POD") or "../the-pod")
 	local UI = game.load("TheInterfacePod", ".")
+	PetActionBar._.shown, StanceBar._.shown = true, false
 	game.login()
-	if scene ~= "rest" then
-		units.target = { name = "Burning Blade Cultist", level = 58, enemy = true, health = 620, max = 1000, power = 980, powerMax = 1000, rank = "elite", mark = 8,
-			debuffs = { { kind = "Magic", time = "8s" }, { time = "12s" }, { kind = "Poison", time = "4s", count = 5 } }, buffs = { { time = "2m" } } }
-		units.targettarget = { name = "Morrag", class = "WARRIOR", player = true, health = 46, max = 100 }
-		units.focus = { name = "Voidwalker", enemy = true, level = 50, health = 71, max = 100, cast = { name = "Torment", whole = 3, left = 1 } }
-		units.pet = { name = "Razor", health = 91, max = 100, level = 52 }
-		for i, one in ipairs({ { "Morrag", "WARRIOR", 46 }, { "Elsin", "PRIEST", 100 }, { "Tivvy", "MAGE", 88 }, { "Oruun", "SHAMAN", 100 } }) do
-			units["party" .. i] = { name = one[1], class = one[2], player = true, health = one[3], max = 100, power = 50, powerMax = 90, leader = i == 2, far = i == 4, level = 52, debuffs = i == 1 and { { kind = "Magic" } } or {} }
-		end
+
+	for _, line in ipairs({ { "19:58", "SYSTEM", "Tivvy has come online." }, { "20:01", "MONSTER_SAY", "Orgrimmar Grunt says: Keep your blade sheathed inside the walls." },
+		{ "20:02", "GUILD", "[Guild] |cffc69b6dMorrag|r: anyone for a dungeon tonight?" },
+		{ "20:02", "GUILD", "[Guild] |cffffffffElsin|r: I can heal after eight, but I need to repair and pick up some water on the way" },
+		{ "20:03", "LOOT", "You receive loot: |cffffffff[Heavy Leather]|r x3." }, { "20:04", "WHISPER", "|cff0070ddOruun|r whispers: are you coming too?" } }) do
+		local info = ChatTypeInfo[line[2]]
+		game.clock = line[1]
+		ChatFrame1:AddMessage(line[3], info.r, info.g, info.b, info.id)
+		game.tick(0.1)
+	end
+	ChatFrame3:AddMessage("Oruun whispers: hello?")
+	game.tick(1)
+
+	if scene:find("^fight") then
+		units.target = { name = "Burning Blade Cultist", level = 54, enemy = true, health = 1894, max = 3055, power = 1512, powerMax = 1680, rank = "elite", mark = 8, quest = "Burning Blade Cultist slain: 3/8",
+			shield = 300, debuffs = { { kind = "Magic", time = "24", icon = 1 }, { time = "6", count = 5, icon = 2 }, { kind = "Curse", time = "12", icon = 3 }, { kind = "Poison", time = "18", icon = 4, others = true } }, buffs = { { time = "2m", icon = 5 }, { icon = 6 } } }
 		units.player.cast = { name = "Aimed Shot", whole = 3, left = 1.9 }
-		units.target.cast = { name = "Shadow Bolt", whole = 3, left = 1.4 }
+		units.target.cast = { name = "Shadow Bolt", whole = 2.5, left = 1.4 }
+		units.player.heal = 300
 		game.fire("PLAYER_TARGET_CHANGED")
-		game.fire("PLAYER_FOCUS_CHANGED")
-		game.fire("UNIT_PET", "player")
-		game.fire("GROUP_ROSTER_UPDATE")
 		game.fire("UNIT_SPELLCAST_START", "player")
 		units.nameplate1 = units.target
-		game.plate("nameplate1", 200, 160)
-		units.nameplate2 = { name = "Cultist Acolyte", level = 56, enemy = true, health = 900, max = 1000, threat = 3 }
-		game.plate("nameplate2", 480, 90)
-		units.nameplate3 = { name = "Morrag", class = "WARRIOR", player = true, level = 52, guild = "Dust Runners", health = 1, max = 1 }
-		game.plate("nameplate3", -260, 40)
-		units.nameplate4 = { name = "Innkeeper Gryshka", role = "Innkeeper", level = 30, health = 1, max = 1 }
-		game.plate("nameplate4", -480, 160)
+		game.plate("nameplate1", (2138 - 1720) / 1.2, (720 - 832) / 1.2)
+		units.nameplate2 = { name = "Burning Blade Thug", level = 53, enemy = true, health = 880, max = 1000, debuffs = { { kind = "Magic", time = "12", icon = 1, control = true } } }
+		game.plate("nameplate2", (968 - 1720) / 1.2, (720 - 474) / 1.2)
+		units.nameplate3 = { name = "Morrag", class = "WARRIOR", player = true, level = 52, guild = "Orgrimmar Guard", health = 1, max = 1 }
+		game.plate("nameplate3", (1333 - 1720) / 1.2, (720 - 515) / 1.2)
 		game.fire("PLAYER_TARGET_CHANGED")
 		game.fight(true)
+		game.fire("UNIT_FLAGS", "player")
+		game.fire("UNIT_HEAL_PREDICTION", "player")
+		local buttons = MainActionBar.actionButtons
+		for i in pairs({ [6] = true, [7] = true }) do
+			buttons[i]:UpdateUsable()
+		end
+		buttons[4].cooldown._.cooling = 0.6
+		buttons[4].cooldown:GetCountdownFontString():SetText("6")
+		buttons[4].cooldown:GetCountdownFontString():SetPoint("CENTER")
+		buttons[9].CheckedTexture._.shown = true
+		ActionButtonSpellAlertManager:ShowAlert(buttons[2])
+		ActionButton_UpdateRangeIndicator(buttons[5], true, false)
+	elseif scene == "bars" then
+		for _, bar in ipairs({ MultiBarLeft, MultiBar5, MultiBar6, MultiBar7, MultiCastActionBarFrame }) do
+			bar:Show()
+		end
+		for _, part in ipairs({ "bars", "barleft", "barright", "smallbar", "sideright", "sideleft" }) do
+			UI.Settings.Set(part, "on", true)
+			UI.Settings.Set(part, "show", "always")
+		end
+		game.totems[2] = "24"
+		game.fire("PLAYER_TOTEM_UPDATE", 2)
+	elseif scene == "chat" then
+		game.over = UI.Parts.all.chat.holder
+		ChatFrame1EditBox._.shown = true
+		ChatFrame1EditBox:SetFocus()
+	elseif scene == "scrolled" then
+		game.over = UI.Parts.all.chat.holder
+		ChatFrame1:SetScrollOffset(2)
+		ChatFrame1:AddMessage("Tivvy has gone offline.", 1, 1, 0, 1)
+		ChatFrame1:AddMessage("Tivvy has come online.", 1, 1, 0, 1)
 	end
-	for i, words in ipairs({ "[Guild] Morrag: anyone for a dungeon tonight?", "[Guild] Elsin: I can heal after eight", "[2. Trade] Looking for an enchanter, mats ready", "[Guild] Tivvy: count me in" }) do
-		local line = ChatFrame1:CreateFontString()
-		line:SetFont("Interface\\AddOns\\ThePod\\Media\\Fonts\\Roboto-Regular.ttf", 14, "OUTLINE")
-		line:SetText(words)
-		line:SetJustifyH("LEFT")
-		line:SetPoint("BOTTOMLEFT", 0, (4 - i) * 18)
-	end
-	ChatFrame1:AddMessage("")
 	game.tick(1)
-	for change in (os.getenv("SET") or ""):gmatch("%S+") do -- such as SET="player.portrait=round"
+	game.fighting = false
+	for change in (os.getenv("SET") or ""):gmatch("%S+") do
 		local part, key, value = change:match("(%w+)%.(%w+)=(%w+)")
 		value = tonumber(value) or value == "true" or value ~= "false" and value or false
-		game.fighting = false
 		UI.Settings.Set(part, key, value)
 	end
 	if scene:find("^edit") then
-		game.fight(false)
 		SlashCmdList.THEINTERFACEPOD()
 		local key = scene:match(":(%w+)")
 		for _, o in ipairs(key and game.made or {}) do

@@ -1,29 +1,21 @@
 --[[
-Map: the game's own small map in our shape and size, with a line below it for the place and the time. Its buttons
-appear when the mouse is over it; new mail always shows.
+Map: the game's own small map, round and on black, with the area's name above it in the colour of who it belongs to and the
+time below. Small signs on its edge say when there is mail, a queue or a dungeon, and only then. The buttons for zooming,
+tracking and the addons appear when the mouse is over it.
 ]]
 
 local _, UI = ...
 local Style, Look, Anim, Parts = UI.Style, UI.Look, UI.Anim, UI.Parts
 
--- A round button on the map's edge. x and y are its middle, as parts of the map's size from the top left.
-local function Pin(map, x, y)
-	local pin = CreateFrame("Button", nil, map)
-	pin:SetSize(Look.pin, Look.pin)
-	pin.x, pin.y = x, y
-	pin.back = Style.Texture(pin, "BACKGROUND", "round", "tag")
-	pin.back:SetAllPoints()
-	pin:SetFrameLevel(map:GetFrameLevel() + 20)
-	return pin
-end
+local LANDS = { friendly = "friendly", hostile = "hostile", contested = "contested", sanctuary = "sanctuary", arena = "hostile", combat = "hostile" }
 
-local function TextPin(map, x, y, letter, onClick)
-	local pin = Pin(map, x, y)
-	local text = Style.LitText(pin, "big", "lit", "CENTER")
-	text:SetPoint("CENTER")
-	text:SetText(letter)
-	pin:SetScript("OnClick", onClick)
-	return pin
+local function Tip(circle, words)
+	circle:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+		GameTooltip:SetText(words())
+		GameTooltip:Show()
+	end)
+	circle:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
 UI.OnLogin(function()
@@ -31,155 +23,232 @@ UI.OnLogin(function()
 	local holder = part.holder
 	local cluster, map = MinimapCluster, Minimap
 
-	map:SetParent(holder)
+	local disc = CreateFrame("Frame", nil, holder)
+	Style.Texture(disc, "BACKGROUND", "round", "black"):SetAllPoints()
+	map:SetParent(disc)
 	map:ClearAllPoints()
-	map:SetPoint("TOP")
+	map:SetPoint("CENTER")
 	map:SetFrameStrata("LOW")
+	map:SetFrameLevel(disc:GetFrameLevel() + 1)
+	map:SetMaskTexture(Look.picture.round)
 	for _, piece in ipairs({ MinimapBackdrop, map.ZoomIn, map.ZoomOut, map.ZoomHitArea }) do
 		piece:SetAlpha(0)
 		piece:EnableMouse(false)
 	end
-
-	local function Zoom(by)
-		return function()
-			map:SetZoom(math.max(0, math.min(map:GetZoomLevels() - 1, map:GetZoom() + by)))
-		end
-	end
-	local hoverPins = { TextPin(map, 0.94, 0.68, "+", Zoom(1)), TextPin(map, 0.875, 0.81, "-", Zoom(-1)) }
-
-	-- The game's own buttons, moved onto ours: what they track, the calendar and the addons' list.
-	local function Adopt(button, x, y)
-		if button then
-			local pin = Pin(map, x, y)
-			button:SetParent(pin)
-			button:ClearAllPoints()
-			button:SetPoint("CENTER")
-			button:SetFrameLevel(pin:GetFrameLevel() + 1)
-			table.insert(hoverPins, pin)
-		end
-	end
-	Adopt(cluster.Tracking and cluster.Tracking.Button, 0.06, 0.23)
-	Adopt(GameTimeFrame, 0.94, 0.23)
-	Adopt(AddonCompartmentFrame, 0.06, 0.77)
-
-	local mail = Pin(map, 0.86, 0.14)
-	mail.icon = Style.Texture(mail, "ARTWORK", "mail", "gold")
-	mail.icon:SetSize(Look.mark, Look.mark)
-	mail.icon:SetPoint("CENTER")
-	mail:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
-		GameTooltip:SetText(HAVE_MAIL)
-		GameTooltip:Show()
-	end)
-	mail:SetScript("OnLeave", function() GameTooltip:Hide() end)
-
-	local edge = map:CreateTexture(nil, "OVERLAY")
-	edge:SetAllPoints()
-
-	-- The line below: the place, where in it you are, and the time.
-	local info = CreateFrame("Button", nil, holder)
-	info:SetHeight(24)
-	info:SetPoint("TOP", map, "BOTTOM", 0, -Look.pad)
-	part:Panel(info)
-	local place = Style.Text(info, "small")
-	place:SetPoint("LEFT", Look.pad, 0)
-	local coords = Style.Text(info, "number", "quiet", "RIGHT")
-	local clock = Style.Text(info, "number", "quiet", "RIGHT")
-	clock:SetPoint("RIGHT", -Look.pad, 0)
-	info:SetScript("OnClick", function() ToggleTimeManager() end)
-
-	Parts.PutAway(cluster)
-
-	local function Mask()
-		local round = part:Get("round")
-		map:SetMaskTexture(Look.picture[round and "round" or "square"])
-		edge:SetTexture(Look.picture[round and "ring" or "edge"])
-		if round then
-			edge:ClearTextureSlice()
-			edge:SetScale(1)
-		else
-			Style.Slice(edge)
-		end
-		edge:SetAllPoints()
-		Style.Colour(edge, "edge")
-	end
-	hooksecurefunc(cluster, "UpdateMinimapConfig", function() UI.WhenSafe("map", function() part:Update() end) end)
-
 	-- Other addons ask this to put their own buttons along the edge.
 	function GetMinimapShape()
-		return part:Get("round") and "ROUND" or "SQUARE"
+		return "ROUND"
+	end
+
+	-- The circles on the edge. Each has an angle from the top, clockwise; the next one is a step further.
+	local level = map:GetFrameLevel() + 20
+	local function Circle(icon, colour, kind)
+		local circle = Style.Circle(disc, Look.disc.circle, kind)
+		circle:SetFrameLevel(level)
+		if icon then
+			circle.mark:SetTexture(Look.picture[icon])
+			circle.mark:SetSize(Look.disc.icon, Look.disc.icon)
+			Style.Colour(circle.mark, colour)
+			circle.mark:Show()
+		end
+		return circle
+	end
+	local function At(region, degrees, steps)
+		local half = part:Get("size") / 2
+		local step = 2 * math.asin((Look.disc.circle + Look.disc.apart) / 2 / half)
+		local angle = math.rad(degrees) + steps * step
+		region:ClearAllPoints()
+		region:SetPoint("CENTER", disc, "CENTER", math.sin(angle) * half, math.cos(angle) * half)
+	end
+
+	local function Zoom(icon, by)
+		local button = Circle(icon, "lit", "Button")
+		button:SetScript("OnClick", function() map:SetZoom(math.max(0, math.min(map:GetZoomLevels() - 1, map:GetZoom() + by))) end)
+		return button
+	end
+	-- One of the game's own buttons, unseen, on a circle of ours. The circle is there when the button is.
+	local function Adopt(button, circle)
+		if not button then
+			return nil
+		end
+		button:SetParent(disc)
+		button:ClearAllPoints()
+		button:SetPoint("CENTER", circle)
+		button:SetSize(Look.disc.circle, Look.disc.circle)
+		button:SetFrameLevel(level + 1)
+		button:SetAlpha(0)
+		return button
+	end
+	local mail, queue, size = Circle("mail", "proc"), Circle("queue", "proc"), Circle()
+	local plus, minus, addons, tracking = Zoom("plus", 1), Zoom("minus", -1), Circle("addons", "lit"), Circle("tracking", "lit")
+	local hovered = { plus, minus, addons, tracking }
+	mail:EnableMouse(true)
+	Tip(mail, function() return HAVE_MAIL end)
+	size:EnableMouse(true)
+	Tip(size, function() return (GetInstanceInfo()) end)
+	Style.Colour(size.text, "proc")
+	local track = Adopt(cluster.Tracking and cluster.Tracking.Button, tracking)
+	local list = Adopt(AddonCompartmentFrame, addons)
+	local eye = Adopt(QueueStatusButton, queue)
+
+	-- The signs that apply take the first places, in this order.
+	local function Signs()
+		local _, kind, _, _, most = GetInstanceInfo()
+		mail:SetShown(HasNewMail())
+		queue:SetShown(eye ~= nil and eye:IsShown())
+		size:SetShown((kind == "party" or kind == "raid") and (most or 0) > 0)
+		size.text:SetText(most)
+		local place = 0
+		for _, sign in ipairs({ mail, queue, size }) do
+			if sign:IsShown() then
+				At(sign, 315, -place)
+				place = place + 1
+			end
+		end
+	end
+	if eye then
+		eye:HookScript("OnShow", Signs)
+		eye:HookScript("OnHide", Signs)
+		-- The game puts it back beside its menu whenever that moves.
+		hooksecurefunc(eye, "UpdateDefaultAnchor", function() Adopt(eye, queue) end)
+	end
+
+	local place = Style.LitText(disc, "label", "lit", "CENTER")
+	place:SetPoint("BOTTOM", disc, "TOP", 0, Look.disc.name - 1)
+	local time = CreateFrame("Button", nil, disc)
+	time:SetPoint("TOP", disc, "BOTTOM", 0, -Look.disc.name + 1)
+	time:SetSize(48, Look.font.label.size + 2)
+	time.text = Style.LitText(time, "label", "lit", "CENTER")
+	time.text:SetPoint("CENTER")
+	time:RegisterForClicks("AnyUp")
+	time:SetScript("OnClick", function(_, button)
+		if button == "RightButton" and ToggleCalendar then
+			ToggleCalendar()
+		else
+			ToggleTimeManager()
+		end
+	end)
+	Parts.PutAway(cluster)
+
+	-- Your group, in class colours. The game's own dots can't be coloured, so these lie on them.
+	local dots = {}
+	local function Dot(i)
+		if not dots[i] then
+			local dot = CreateFrame("Frame", nil, map)
+			dot:SetSize(Look.disc.dot, Look.disc.dot)
+			dot:SetFrameLevel(level - 5)
+			Style.Texture(dot, "BACKGROUND", "dot", "black"):SetAllPoints()
+			dot.middle = Style.Texture(dot, "ARTWORK", "dot")
+			dot.middle:SetPoint("TOPLEFT", Look.disc.dotEdge, -Look.disc.dotEdge)
+			dot.middle:SetPoint("BOTTOMRIGHT", -Look.disc.dotEdge, Look.disc.dotEdge)
+			dots[i] = dot
+		end
+		return dots[i]
+	end
+	-- Where a unit is on the map, from its middle; nothing in a dungeon, where the game keeps places to itself.
+	local function Spot(unit, x, y, turn)
+		local north, west = UnitPosition(unit)
+		if not x or type(north) == "nil" or UI.issecret(north) or UI.issecret(x) then
+			return nil
+		end
+		local right, up = y - west, north - x
+		if turn then
+			right, up = right * math.cos(turn) + up * math.sin(turn), up * math.cos(turn) - right * math.sin(turn)
+		end
+		local reach = C_Minimap.GetViewRadius()
+		if right * right + up * up > reach * reach then
+			return nil
+		end
+		local pixels = map:GetWidth() / 2 / reach
+		return right * pixels, up * pixels
+	end
+	local function Group()
+		local count = part:Get("group") and IsInGroup() and GetNumGroupMembers() or 0
+		local x, y, turn
+		if count > 0 then
+			x, y = UnitPosition("player")
+			turn = GetCVarBool("rotateMinimap") and GetPlayerFacing() or nil
+		end
+		local kind = IsInRaid() and "raid" or "party"
+		for i = 1, math.max(count, #dots) do
+			local unit, dot = kind .. i, Dot(i)
+			local right, up
+			if i <= count and UnitExists(unit) and not UI.Units.IsYou(unit) and UnitIsConnected(unit) then
+				right, up = Spot(unit, x, y, turn)
+			end
+			dot:SetShown(right ~= nil)
+			if right then
+				dot:ClearAllPoints()
+				dot:SetPoint("CENTER", map, "CENTER", right, up)
+				dot.middle:SetVertexColor(UI.Units.RingColour(unit))
+			end
+		end
 	end
 
 	local function Place()
+		local _, instance = GetInstanceInfo()
+		local land = Look.land[instance ~= "none" and "dungeon" or LANDS[C_PvP.GetZonePVPInfo() or ""] or "contested"]
 		place:SetText(GetMinimapZoneText())
-	end
-	local function Mail()
-		mail:SetShown(HasNewMail())
+		place:SetTextColor(land[1], land[2], land[3])
+		Signs()
 	end
 	local function Tick()
-		clock:SetText(GameTime_GetTime(false))
-		if part:Get("coords") then
-			local id = C_Map.GetBestMapForUnit("player")
-			local spot = id and C_Map.GetPlayerMapPosition(id, "player")
-			local x, y
-			if spot then
-				x, y = spot:GetXY()
-			end
-			coords:SetText(x and not UI.issecret(x) and ("%.0f, %.0f"):format(x * 100, y * 100) or "")
-		end
+		time.text:SetText(GameTime_GetTime(false))
 	end
-
-	function part:Update()
-		local size = self:Get("size")
-		map:SetSize(size, size)
-		Mask()
+	local function Update()
+		local wide = part:Get("size")
+		disc:SetSize(wide, wide)
+		map:SetSize(wide - 2 * Look.border, wide - 2 * Look.border)
 		-- The map draws its new size only when its zoom changes.
 		local zoom = map:GetZoom()
 		map:SetZoom(zoom > 0 and zoom - 1 or zoom + 1)
 		map:SetZoom(zoom)
-		for _, pin in ipairs({ mail, unpack(hoverPins) }) do
-			pin:ClearAllPoints()
-			pin:SetPoint("CENTER", map, "TOPLEFT", pin.x * size, -pin.y * size)
-		end
+	end
+	hooksecurefunc(cluster, "UpdateMinimapConfig", function() UI.WhenSafe("map", function()
+		map:SetMaskTexture(Look.picture.round)
+		Update()
+	end) end)
 
-		local showPlace, showClock, showCoords = self:Get("zone"), self:Get("clock"), self:Get("coords")
-		local any = showPlace or showClock or showCoords
-		info:SetShown(any)
-		info:SetWidth((showPlace and 120 or 0) + (showClock and 40 or 0) + (showCoords and 48 or 0) + (showPlace and 0 or 2 * Look.pad))
-		place:SetShown(showPlace)
-		place:SetWidth(120 - Look.pad - 4)
-		clock:SetShown(showClock)
-		coords:SetShown(showCoords)
-		coords:ClearAllPoints()
-		coords:SetPoint("RIGHT", showClock and -Look.pad - 44 or -Look.pad, 0)
-		local panel = self:HasPanel()
-		Style.Ground(place, "text", panel)
-		Style.Ground(coords, "quiet", panel)
-		Style.Ground(clock, "quiet", panel)
+	function part:Update()
+		Update()
+		local line = Look.font.label.size + Look.disc.name
+		local named, timed = self:Get("zone"), self:Get("clock")
+		disc:ClearAllPoints()
+		disc:SetPoint("TOP", 0, named and -line or 0)
+		place:SetShown(named)
+		place:SetWidth(self:Get("size"))
+		time:SetShown(timed)
+		At(plus, 120, 0)
+		At(minus, 120, 1)
+		At(addons, 225, 0)
+		At(tracking, 225, 1)
+		addons:SetShown(list ~= nil and list:IsShown())
+		tracking:SetShown(track ~= nil)
 		Place()
-		Mail()
 		Tick()
-		self:Size(size, size + (any and 24 + Look.pad or 0))
+		self:Size(self:Get("size"), self:Get("size") + (named and line or 0) + (timed and line or 0))
 	end
 
 	for _, event in ipairs({ "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD" }) do
 		UI.RegisterEvent(event, Place)
 	end
-	UI.RegisterEvent("UPDATE_PENDING_MAIL", Mail)
+	UI.RegisterEvent("UPDATE_PENDING_MAIL", Signs)
 	C_Timer.NewTicker(0.5, Tick)
 
 	-- The buttons come and go with the mouse.
 	local over
-	for _, pin in ipairs(hoverPins) do
-		pin:SetAlpha(0)
+	for _, button in ipairs(hovered) do
+		button:SetAlpha(0)
 	end
+	local out = Look.disc.circle / 2
 	C_Timer.NewTicker(0.1, function()
-		local now = map:IsMouseOver(8, -8, -8, 8)
+		local now = disc:IsMouseOver(out, -out, -out, out)
 		if now ~= over then
 			over = now
-			for _, pin in ipairs(hoverPins) do
-				Anim.Fade(pin, now and 1 or 0)
+			for _, button in ipairs(hovered) do
+				Anim.Fade(button, now and 1 or 0)
 			end
 		end
+		Group()
 	end)
 end)

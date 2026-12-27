@@ -30,8 +30,8 @@ local function Save(key, left, bottom, width, height)
 	local level = middleY < up / 3 and "BOTTOM" or middleY > up * 2 / 3 and "TOP" or ""
 	local x = side == "LEFT" and left or side == "RIGHT" and left + width - across or middleX - across / 2
 	local y = level == "BOTTOM" and bottom or level == "TOP" and bottom + height - up or middleY - up / 2
-	local point = level .. side
-	Settings.Place(key, point == "" and "CENTER" or point, math.floor(x + 0.5), math.floor(y + 0.5))
+	local point, unit = level .. side, Parts.all[key]:Unit()
+	Settings.Place(key, point == "" and "CENTER" or point, math.floor(x / unit + 0.5), math.floor(y / unit + 0.5))
 end
 
 -- The part's box, in the screen's units.

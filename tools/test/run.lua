@@ -2,6 +2,7 @@
 -- lua5.1 tools/test/run.lua (The Pod is in a folder the-pod beside this one, or where THE_POD says)
 local POD = os.getenv("THE_POD") or "../the-pod"
 local game = dofile(POD .. "/tools/test/game.lua")
+dofile("tools/test/more.lua")(game)
 local checks = 0
 local function check(ok, what)
 	checks = checks + 1
@@ -12,18 +13,19 @@ end
 local function near(a, b) return math.abs(a - b) < 0.6 end
 
 game.units.player = { name = "Zanju", class = "ROGUE", player = true, level = 52, health = 2684, max = 3312, power = 80, powerMax = 100, powerType = "ENERGY",
-	buffs = { {}, {}, { count = 3 } }, debuffs = { { kind = "Curse" } } }
+	buffs = { {}, {}, { count = 3 } }, debuffs = { { kind = "Curse" } }, at = { 0, 0 }, shield = 100, heal = 200 }
 for i = 1, 40 do
 	game.actions[i] = {}
 end
 -- Saved by the version that had the theme and the animations itself: The Pod goes on with them.
-TheInterfacePodDB = { version = 1, parts = { hud = { light = true, motion = false }, bars = { slot = 44 } } }
+TheInterfacePodDB = { version = 1, parts = { hud = { light = true, motion = false, glass = 40 }, bars = { slot = 44 }, cast = { width = 300 }, party = { width = 180 } } }
 game.load("ThePod", POD)
 local UI = game.load("TheInterfacePod", ".")
 local S = UI.Settings
-check(ThePod.GetTheme() == "light" and not ThePod.HasMotion() and UI.Settings.Get("bars", "slot") == 44, "what was chosen before is lost")
+check(ThePod.GetTheme() == "light" and not ThePod.HasMotion() and S.Get("party", "width") == 180 and S.Get("hud", "glass") == 40, "what was chosen before is lost")
+check(S.Get("bars", "slot") == 40 and not TheInterfacePodDB.parts.bars and not TheInterfacePodDB.parts.cast, "sizes for the old design are still there")
 check(UI.Look.Colour("surface")[1] > 0.9, "the HUD isn't light with The Pod's theme")
-TheInterfacePodDB.parts.bars, TheInterfacePodDB.parts.hud = nil, nil
+TheInterfacePodDB.parts.party, TheInterfacePodDB.parts.hud = nil, nil
 ThePod.SetTheme("dark")
 ThePod.SetMotion(true)
 game.login()
@@ -38,14 +40,28 @@ for key in pairs(parts) do
 	check(S.Part(key), "the part " .. key .. " has no settings")
 end
 
--- By default the player's frame is in the top left corner, there only in a fight or with a target.
-local left, bottom, width, height = game.rect(units.player)
-check(left == 24 and near(bottom + height, game.height - 24) and width == 280, "the player is not in the top left corner")
+-- Where everything is, in the pixels of a screen of 3440 x 1440, as on the design's page.
+local function pixels(o)
+	local x, y, w, h = game.rect(o)
+	return x * 1.2, (game.height - y - h) * 1.2, w * 1.2, h * 1.2
+end
+local function at(o, x, y, w, h, what)
+	local a, b, c, d = pixels(o)
+	check(math.abs(a - x) < 0.6 and math.abs(b - y) < 0.6 and math.abs(c - w) < 0.6 and math.abs(d - h) < 0.6, ("%s is at %.1f %.1f, %.1f x %.1f"):format(what, a, b, c, d))
+end
+at(parts.player.holder, 1262, 1010, 288, 118, "the player's frame")
+at(parts.target.holder, 1890, 1010, 288, 118, "the target's frame")
+at(units.player.disc, 1262, 1014, 80, 80, "the player's portrait")
+at(units.player.health, 1322, 1036, 221, 36, "the player's health")
+at(parts.bars.holder, 1454, 1324, 532, 92, "the action bars")
+at(parts.map.holder, 3160, 24, 256, 292, "the map")
+at(parts.chat.panel, 24, 1148, 480, 228, "the chat")
+at(ChatFrame1, 32, 1184, 464, 184, "the chat's words")
 check(parts.player.holder:GetAlpha() == 0, "the player's frame shows with nothing to do")
 check(not units.target:IsVisible(), "a target's frame without a target")
 
 local enemy = { name = "Burning Blade Cultist", class = "WARLOCK", level = 58, enemy = true, health = 620, max = 1000, power = 90, powerMax = 100, rank = "elite", mark = 8,
-	threat = 3, debuffs = { { kind = "Magic" }, {} }, buffs = { {} } }
+	threat = 3, debuffs = { { kind = "Magic" }, { control = true } }, buffs = { {} }, shield = 50, quest = "Cultist slain: 3/8" }
 local function Target(who)
 	game.units.target = who
 	game.fire("PLAYER_TARGET_CHANGED")
@@ -55,7 +71,15 @@ for _, secret in ipairs({ false, true }) do
 	game.secret = secret
 	Target(enemy)
 	check(units.target:IsVisible() and parts.player.holder:GetAlpha() == 1, "no frames with a target")
-	check(units.target.number._.words == "62%", "the target's health reads " .. tostring(units.target.number._.words))
+	check(units.target.healthText._.words == "620 / 1,000", "the target's health reads " .. tostring(units.target.healthText._.words))
+	check(units.target.powerText._.words == "90 / 100", "the target's power reads " .. tostring(units.target.powerText._.words))
+	check(units.target.numbers:GetAlpha() == 0, "numbers without the mouse")
+	units.target._.scripts.OnEnter(units.target)
+	game.tick(0.5)
+	check(units.target.numbers:GetAlpha() == 1, "no numbers with the mouse")
+	units.target._.scripts.OnLeave(units.target)
+	check(units.target.dragon:IsShown() and units.target.circles.raid:IsShown(), "no dragon or raid mark")
+	check(near(units.target.health.shield:Share(), 0.05), "the target's shield")
 	check(units.target.name._.words == enemy.name, "the target's name")
 	check(near(units.target.health:Share(), 0.62), "the target's bar")
 
@@ -63,6 +87,12 @@ for _, secret in ipairs({ false, true }) do
 	game.units.nameplate1 = enemy
 	local plate = game.plate("nameplate1", 100, 200)
 	check(plate.UnitFrame:GetAlpha() == 0, "the game's own nameplate shows")
+	local ours
+	for _, o in ipairs(game.made) do
+		ours = o.base == plate and o or ours
+	end
+	check(ours.count._.words == "3/8" and ours.chosen and ours.bars:GetAlpha() == 1, "the target's nameplate")
+	check(near(ours.health:Share(), 0.62) and near((select(3, game.rect(ours.body))) * 1.2, 160), "a nameplate's size")
 	game.units.nameplate2 = { name = "Innkeeper", role = "Innkeeper", health = 1, max = 1 }
 	game.plate("nameplate2", -200, 200)
 	game.fight(true)
@@ -77,7 +107,7 @@ for _, secret in ipairs({ false, true }) do
 	game.tick(0.5)
 	check(near(units.target.health:Share(), 0.2), "the target's bar in a fight")
 	for _, unit in ipairs({ "player", "target" }) do
-		local cast = parts[unit == "player" and "cast" or "targetcast"].cast
+		local cast = units[unit].cast
 		game.units[unit].cast = { name = "Shadow Bolt", whole = 3, left = 1.4, locked = unit == "target" }
 		game.fire("UNIT_SPELLCAST_START", unit)
 		game.tick(0.5)
@@ -89,7 +119,7 @@ for _, secret in ipairs({ false, true }) do
 		check(not cast:IsVisible(), "a cast bar that stays")
 	end
 	S.Set("player", "width", 320)
-	check(near((select(3, game.rect(units.player))), 280), "a frame changed its size in a fight")
+	check(near((select(3, game.rect(units.player))) * 1.2, 288), "a frame changed its size in a fight")
 	Target(nil)
 	game.fire("NAME_PLATE_UNIT_REMOVED", "nameplate1")
 	Target(enemy)
@@ -99,11 +129,17 @@ for _, secret in ipairs({ false, true }) do
 	MainActionBar.actionButtons[3]:UpdateUsable()
 	MainActionBar.actionButtons[4].cooldown._.scripts.OnCooldownDone(MainActionBar.actionButtons[4].cooldown)
 	ActionButton_UpdateRangeIndicator(MainActionBar.actionButtons[1], true, false)
+	ActionButtonSpellAlertManager:ShowAlert(MainActionBar.actionButtons[2])
+	MainActionBar.actionButtons[5]._.scripts.OnMouseDown(MainActionBar.actionButtons[5])
+	MainActionBar.actionButtons[5]:SetButtonState("NORMAL")
 	game.tick(0.5)
+	check(MainActionBar.actionButtons[2].alert:IsShown(), "no light for a spell to use now")
+	ActionButtonSpellAlertManager:HideAlert(MainActionBar.actionButtons[2])
+	check(not MainActionBar.actionButtons[2].alert:IsShown(), "a light that stays")
 	SlashCmdList.THEINTERFACEPOD()
 	check(not UI.editing and game.said, "move mode opened in a fight")
 	game.fight(false)
-	check(near((select(3, game.rect(units.player))), 320), "a change made in a fight was lost")
+	check(near((select(3, game.rect(units.player))) * 1.2, 320), "a change made in a fight was lost")
 	S.Reset("player")
 	enemy.health = 620
 	game.fire("UNIT_FACTION", "nameplate2")
@@ -141,17 +177,90 @@ check(parts.xp.holder:IsShown(), "no reputation bar")
 game.mail = true
 game.fire("UPDATE_PENDING_MAIL")
 game.fire("ZONE_CHANGED")
-game.over = Minimap
+game.dungeon = { "Deadmines", 5 }
+game.fire("ZONE_CHANGED_NEW_AREA")
+game.dungeon = nil
+game.units.party2.at = { 50, 20 }
+game.over = Minimap:GetParent()
 game.tick(1)
 game.over = nil
+
+-- The other small bars: the pet's, and totems, of which one is down.
+PetActionBar:Show()
+MultiCastActionBarFrame:Show()
+game.totems[2] = "24"
+game.fire("PLAYER_TOTEM_UPDATE", 2)
+check(MultiCastSlotButton2.down:GetAlpha() == 1 and MultiCastSlotButton1.down:GetAlpha() == 0, "the totem that is down")
+do
+	local x, _, w = pixels(parts.smallbar.holder)
+	check(w > 400 and near(x + w / 2, 1720), "the small bars side by side")
+end
+MultiCastActionBarFrame:Hide()
+
+-- The side bars: 5 and 6 on the right, 7 and 8 on the left, the first of each at the screen's edge.
+for _, bar in ipairs({ MultiBarLeft, MultiBar5, MultiBar6, MultiBar7 }) do
+	bar:Show()
+end
+S.Set("sideright", "on", true)
+S.Set("sideleft", "on", true)
+do
+	local five, six, seven, eight = pixels(MultiBarLeft.actionButtons[1]), pixels(MultiBar5.actionButtons[1]), pixels(MultiBar6.actionButtons[1]), pixels(MultiBar7.actionButtons[1])
+	check(near(five, 3440 - 24 - 4 - 36) and six < five and near(seven, 28) and eight > seven and eight < 200, "the side bars are on the wrong side")
+end
+S.Reset()
+
+-- Chat.
 ChatFrame1EditBox._.scripts.OnEditFocusGained(ChatFrame1EditBox)
 game.tick(0.5)
 ChatFrame1EditBox._.scripts.OnEditFocusLost(ChatFrame1EditBox)
 game.tick(40)
 check(parts.chat.panel:GetAlpha() == 0, "the chat's background stays")
-ChatFrame1:AddMessage("hello")
+check(GetCVar("showTimestamps") == "none", "the game writes the time as well")
+local function said(words)
+	for _, o in ipairs(game.made) do
+		if o._.kind == "FontString" and o._.words == words and o:IsVisible() then
+			return o
+		end
+	end
+end
+ChatFrame1:AddMessage("first")
 game.tick(1)
-check(parts.chat.panel:GetAlpha() == 1, "the chat's background doesn't come back")
+ChatFrame1:AddMessage("|cffc69b6dMorrag|r: hello", 1, 1, 1, ChatTypeInfo.GUILD.id)
+game.tick(0.1)
+check(said("|cffdcb38cMorrag|r: hello"):GetAlpha() < 0.5, "a new message doesn't fade in")
+game.tick(1)
+local hello = said("|cffdcb38cMorrag|r: hello")
+check(hello:GetAlpha() > 0.99 and near(hello._.tint[2], UI.Look.message.GUILD[2]), "a message's colour")
+check(parts.chat.panel:GetAlpha() == 0, "a message brings the chat's background back")
+ChatFrame1:AddMessage(game.hide("Someone: something hidden"), 1, 1, 1, ChatTypeInfo.SAY.id)
+for i = 1, 20 do
+	ChatFrame1:AddMessage("line " .. i, 1, 1, 1, ChatTypeInfo.SYSTEM.id)
+end
+game.tick(1)
+check(said("line 20") and not said("line 1"), "the newest messages")
+game.over = parts.chat.holder
+ChatFrame1:SetScrollOffset(18)
+ChatFrame1:AddMessage("one more")
+game.tick(1)
+check(said("1 new message") and said("Someone: something hidden") and not said("one more"), "scrolled back")
+ChatFrame1:ScrollToBottom()
+game.tick(1)
+check(not said("1 new message") and said("one more"), "scrolled to the end")
+ChatFrame3:AddMessage("psst")
+game.tick(1)
+local tab = said("Whispers")
+check(tab and near(({ pixels(tab) })[2], 1157), "the tabs")
+for _, o in ipairs(game.made) do
+	if o.theirs == ChatFrame3Tab then
+		check(o.dot:IsShown(), "no sign of words in another window")
+		game.click(o)
+		check(not o.dot:IsShown() and o.line:IsShown() and ChatFrame3:IsShown(), "the window that was picked")
+	end
+end
+game.tick(1)
+check(said("psst"), "the other window's words")
+FCF_Tab_OnClick(ChatFrame1Tab)
+game.over = nil
 
 -- Move mode. Every option is set to each of its ends in the window's own controls.
 SlashCmdList.THEINTERFACEPOD()
@@ -204,8 +313,8 @@ end
 drag("map", -1800, -600)
 check(S.Get("map", "point"):find("LEFT"), "a part on the left is saved from " .. S.Get("map", "point"))
 local px, py, pw = game.rect(parts.player.holder)
-local cx, cy = game.rect(parts.cast.holder)
-local nx = drag("cast", px + pw + 2 - cx, 200)
+local cx, cy = game.rect(parts.party.holder)
+local nx = drag("party", px + pw + 2 - cx, 200)
 check(near(nx, px + pw), "a part doesn't settle on another's edge")
 local before = { game.rect(parts.target.holder) }
 drag("target", 1, 1)

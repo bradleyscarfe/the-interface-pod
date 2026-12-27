@@ -456,4 +456,17 @@ for _, secret in ipairs({ false, true }) do
 end
 at(rogue.points, 1352.99, 1092, 164.68, 16, "the combo points")
 
+-- Roboto Mono with an outline is drawn from its shapes; words in the other fonts, and those without an outline, aren't.
+local outlined, wrong = 0
+for _, object in ipairs(game.made) do
+	local s = object._
+	if s.kind == "FontString" and s.file and (s.flags or "") ~= "" then
+		local mono = s.file == "RobotoMono-Medium.ttf"
+		outlined = outlined + (mono and 1 or 0)
+		wrong = wrong or s.flags ~= (mono and "OUTLINE, SLUG" or "OUTLINE") and s.file .. " with the flags " .. s.flags
+	end
+end
+check(outlined > 0 and not wrong, wrong)
+check(UI.Units.frames.pet.powerText._.flags == "OUTLINE, SLUG", "the pet's numbers")
+
 print("All good: " .. checks .. " checks, " .. #game.made .. " frames, pictures and texts")

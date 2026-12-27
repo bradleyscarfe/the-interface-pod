@@ -80,8 +80,8 @@ end
 
 -- On the panel the words are plain; straight on the game they have an outline.
 function View:Dress(row)
-	Style.Font(row.words, "chat", awake and "" or "OUTLINE")
-	Style.Font(row.time, "count", awake and "" or "OUTLINE")
+	Style.Font(row.words, "chat", not awake)
+	Style.Font(row.time, "count", not awake)
 end
 
 function View:Draw()

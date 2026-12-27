@@ -75,15 +75,19 @@ function Style.Panel(parent, around)
 	return panel
 end
 
-function Style.Font(text, font, flags)
+-- With an outline or without; when that isn't said, it stays as it was.
+function Style.Font(text, font, outlined)
 	local f = Look.font[font]
-	text.font, text.flags = font, flags or text.flags or ""
-	text:SetFont(f.file, f.size, text.flags)
+	if outlined ~= nil then
+		text.outlined = outlined
+	end
+	text.font = font
+	text:SetFont(f.file, f.size, text.outlined and f.outline or "")
 end
 
 function Style.Text(parent, font, colour, justify)
 	local text = parent:CreateFontString(nil, "OVERLAY")
-	Style.Font(text, font, "")
+	Style.Font(text, font, false)
 	text:SetWordWrap(false)
 	text:SetJustifyH(justify or "LEFT")
 	Style.Colour(text, colour or "text")
@@ -92,12 +96,12 @@ end
 
 function Style.LitText(parent, font, colour, justify)
 	local text = Style.Text(parent, font, colour or "lit", justify)
-	Style.Font(text, font, "OUTLINE")
+	Style.Font(text, font, true)
 	return text
 end
 
 function Style.Ground(text, colour, panel)
-	Style.Font(text, text.font, panel and "" or "OUTLINE")
+	Style.Font(text, text.font, not panel)
 	Style.Colour(text, panel and colour or colour == "quiet" and "litQuiet" or "lit")
 end
 

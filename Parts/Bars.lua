@@ -49,7 +49,7 @@ end
 -- In the top right corner, and short: "s-1" is S1.
 local function PlaceKey(button)
 	local key = button.HotKey
-	Style.Font(key, "number", "OUTLINE")
+	Style.Font(key, "number", true)
 	key:SetJustifyH("RIGHT")
 	key:ClearAllPoints()
 	key:SetPoint("TOPRIGHT", button, "TOPRIGHT", -1, -2)
@@ -98,7 +98,7 @@ local function DressCooldown(cooldown)
 	hooksecurefunc(cooldown, "SetSwipeColor", Shade)
 	cooldown:SetEdgeTexture("Interface\\Cooldown\\UI-HUD-ActionBar-SecondaryCooldown", 1, 1, 1, 0.6)
 	cooldown:SetDrawEdge(true)
-	Style.Font(cooldown:GetCountdownFontString(), "number", "OUTLINE")
+	Style.Font(cooldown:GetCountdownFontString(), "number", true)
 	cooldown:SetCountdownFormatter(UI.Auras.ShortTime())
 end
 
@@ -211,12 +211,12 @@ local function Skin(button)
 		end
 	end
 	if button.Count then
-		Style.Font(button.Count, "number", "OUTLINE")
+		Style.Font(button.Count, "number", true)
 		button.Count:ClearAllPoints()
 		button.Count:SetPoint("BOTTOMRIGHT", -1, 2)
 	end
 	if button.Name then
-		Style.Font(button.Name, "small", "OUTLINE")
+		Style.Font(button.Name, "small", true)
 		button.Name:ClearAllPoints()
 		button.Name:SetPoint("BOTTOMLEFT", 2, 3)
 		button.Name:SetPoint("BOTTOMRIGHT", -2, 3)

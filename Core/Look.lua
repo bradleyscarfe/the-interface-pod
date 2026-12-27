@@ -35,6 +35,11 @@ Look.font = {
 	number = { file = MONO, size = 11 }, big = { file = MONO, size = 16 },
 	count = { file = MONO, size = 14 }, chat = { file = ROBOTO, size = 16 },
 }
+-- The font flags of words with an outline. SLUG draws a letter from its shape and not from a small picture of it, which
+-- the thin lines of Roboto Mono need to keep a clean edge.
+for _, font in pairs(Look.font) do
+	font.outline = font.file == MONO and "OUTLINE, SLUG" or "OUTLINE"
+end
 
 -- What The Pod's colours are called here. The player picks the dark or the light ones in its options.
 local ROLES = { surface = "surface", container = "surfaceContainer", control = "surfaceContainerHighest", chosen = "secondaryContainer", text = "onSurface",

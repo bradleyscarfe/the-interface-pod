@@ -78,6 +78,7 @@ for n, o in ipairs(game.made) do
 			elseif s.kind == "FontString" or s.kind == "EditBox" then
 				if s.words and s.words ~= "" and s.file then
 					item.lines, item.font, item.size, item.outline = s.kind == "EditBox" and { s.words } or o:Lines(), s.file, s.size, (s.flags or ""):find("OUTLINE") ~= nil
+					item.shadow = s.shadow
 					item.justify, item.top, item.spacing, item.cut = s.justify or (s.kind == "EditBox" and "LEFT" or "CENTER"), s.upright == "TOP", s.spacing or 0, s.w and s.w > 0 or false
 					list[#list + 1] = item
 				end

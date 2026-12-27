@@ -74,14 +74,20 @@ function Style.Panel(parent, around)
 	return panel
 end
 
--- With an outline or without; when that isn't said, it stays as it was.
+-- With an outline (or the shadow that a font has instead) or without; when that isn't said, it stays as it was.
 function Style.Font(text, font, outlined)
 	local f = Look.font[font]
 	if outlined ~= nil then
 		text.outlined = outlined
 	end
 	text.font = font
-	text:SetFont(f.file, f.size, text.outlined and f.outline or "")
+	text:SetFont(f.file, f.size, text.outlined and f.outline or f.plain)
+	local shadow = text.outlined and f.shadow or false
+	if shadow or text.shadow then
+		text:SetShadowColor(0, 0, 0, shadow and 1 or 0)
+		text:SetShadowOffset(1, -1)
+	end
+	text.shadow = shadow
 end
 
 function Style.Text(parent, font, colour, justify)

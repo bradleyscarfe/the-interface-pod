@@ -28,6 +28,7 @@ return function(game)
 		assert(type(alpha) == "number" and alpha >= 0 and alpha <= 1.0001, "not an alpha: " .. tostring(alpha))
 		self._.alpha = alpha
 	end)
+	method("SetShadowColor", function(self, r, g, b, alpha) self._.shadow = alpha > 0 end, "FontString")
 	method("SetBlendMode", function(self, mode) self._.blend = mode end, "Texture")
 	method("SetDesaturated", function(self, on) self._.grey = on end, "Texture")
 	method("SetVertexOffset", function(self, corner, x, y)

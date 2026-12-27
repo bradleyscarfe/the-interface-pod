@@ -205,6 +205,7 @@ class Screen:
         y += 0 if item["top"] else (h - tall) / 2
         room = 6
         line = 1 if item["outline"] else 0
+        under = 1 if item.get("shadow") else 0
         base = tuple(round(255 * c) for c in tint[:3])
         for i, words in enumerate(item["lines"]):
             words = re.sub(r"\|H.*?\|h|\|h", "", words)
@@ -217,14 +218,15 @@ class Screen:
                 wide = font.getlength(bare)
             at = x + {"LEFT": 0, "CENTER": (w - wide) / 2, "RIGHT": w - wide}[item["justify"]]
             left, top = int(at) - room, int(y + i * step) - room
-            canvas = Image.new("RGBA", (int(wide) + 2 * room + 2, int(size * 1.5) + 2 * room), (*((0, 0, 0) if line else base), 0))
+            canvas = Image.new("RGBA", (int(wide) + 2 * room + 2, int(size * 1.5) + 2 * room), (*((0, 0, 0) if line or under else base), 0))
             draw = ImageDraw.Draw(canvas)
-            for stroke in ((line, 0) if line else (0,)):
-                pen, colour = room + at - int(at), base
+            for dark in ((True, False) if line or under else (False,)):  # the outline or the shadow first
+                stroke, by = (line, under) if dark else (0, 0)
+                pen, colour = room + at - int(at) + by, base
                 for code, piece in re.findall(r"(\|c[0-9a-fA-F]{8}|\|r|)((?:(?!\|c|\|r).)*)", words):
                     colour = base if code == "|r" else tuple(int(code[n:n + 2], 16) for n in (4, 6, 8)) if code else colour
                     if piece:
-                        draw.text((pen, room + size * 0.86), piece, font=font, anchor="ls", fill=(0, 0, 0, 255) if stroke else colour, stroke_width=stroke)
+                        draw.text((pen, room + size * 0.86 + by), piece, font=font, anchor="ls", fill=(0, 0, 0, 255) if dark else colour, stroke_width=stroke)
                         pen += font.getlength(piece)
             layer = np.asarray(canvas, dtype=np.float32) / 255
             self.put(left, top, layer * np.array((1, 1, 1, tint[3] if len(tint) > 3 else 1), np.float32), item)

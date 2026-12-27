@@ -73,7 +73,7 @@ Settings.PARTS = {
 	{ key = "chat", name = "Chat", on = true, pixels = true, point = "BOTTOMLEFT", x = 24, y = 24, options = {
 		slider("width", "Width", 480, 280, 900, 10), slider("height", "Height", 228, 120, 600, 4), switch("time", "Times", true), PANEL } },
 	{ key = "xp", name = "Experience", on = true, fixed = true, options = { slider("height", "Height", 4, 2, 16), switch("text", "Text", true) } },
-	{ key = "menu", name = "Menu and bag buttons", on = true, fixed = true, options = { show(HOVER), PANEL } },
+	{ key = "menu", name = "Menu and bag buttons", on = false, fixed = true, options = { show(HOVER), PANEL } },
 }
 
 local parts = { hud = Settings.WHOLE }

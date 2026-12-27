@@ -99,7 +99,7 @@ return function(game)
 	end
 	C_StringUtil = { CreateNumericRuleFormatter = function() return { SetBreakpoints = function(self, points) self.points = points end } end }
 	C_DurationUtil = { CreateDurationTextBinding = function()
-		return { SetFormatter = noop, SetFontString = function(self, text) self.text = text end, SetDuration = function(self, duration) self.duration = duration end,
+		return { SetFormatter = noop, SetFontString = function(self, text) self.text = text end, SetDuration = function(self, duration) self.duration = assert(duration, "bad argument #1 to 'SetDuration'") end,
 			SetEnabled = function(self, on) self.text:SetText(on and self.duration.text or "") end }
 	end }
 
@@ -211,9 +211,10 @@ return function(game)
 
 	-- Totems, and what is on the edge of the map ----------------------------------------------------------------------------
 
+	-- Without a totem there the game may answer nothing at all, as it does for most classes.
 	game.totems = {}
-	function GetTotemInfo(slot) return hide(game.totems[slot] ~= nil) end
-	function GetTotemDuration(slot) return { text = game.totems[slot] or "" } end
+	function GetTotemInfo(slot) if game.totems[slot] then return hide(true) end end
+	function GetTotemDuration(slot) return game.totems[slot] and { text = game.totems[slot] } end
 	function MultiCastSummonSpellButton_Update() end
 	function MultiCastRecallSpellButton_Update() end
 

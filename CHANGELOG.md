@@ -8,6 +8,7 @@
   - Action bars are on black trays. Bars 5 and 6 are on the right side of the screen and 7 and 8 on the left. New: a totem bar, and colours for too far away, not enough power and not usable.
   - The map is round, with small signs on its edge for mail, a queue and a dungeon, and your group in class colours. The square map and the coordinates are gone. The calendar opens with a right-click on the clock.
   - Each chat message has its time beside it. The background and the tabs show only for the mouse and while you type.
+- The game's menu and bag buttons are hidden. Turn them on again under Action bars in the options.
 - What you had changed about these parts goes back to how it comes, as their sizes and places are new.
 - The Interface Pod now needs The Pod, the addon with what my addons share. Install it beside this one and restart the game.
 - Options: every option is also in the options menu of The Pod (`/pod`), sorted by part. `/hud` works as before.

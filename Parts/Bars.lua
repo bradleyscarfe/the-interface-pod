@@ -352,10 +352,11 @@ local function BarPart(key, trays, outerFirst)
 end
 
 --[[ The totem bar is an older kind of the game's: buttons for the slots of each element, and on them the buttons that cast, in
-	pages. Only the slots are placed; the rest hangs on them. A totem that is down has a line and the time it has left. ]]
+	pages. Only the slots are placed; the rest hangs on them. A totem that is down has a line and the time it has left. Every
+	class has these frames, but only shamans use them. ]]
 local function TotemBar()
 	local bar = MultiCastActionBarFrame
-	if not bar then
+	if not bar or select(2, UnitClass("player")) ~= "SHAMAN" then
 		return nil
 	end
 	bar:EnableMouse(false)
@@ -399,13 +400,16 @@ local function TotemBar()
 	end
 	local function Down()
 		for _, slot in ipairs(slots) do
+			-- Without a totem there the game may answer nothing.
 			local id = slot:GetID()
-			local there = false
+			local there, left
 			if id > 0 then
-				there = GetTotemInfo(id)
-				slot.down.left:SetDuration(GetTotemDuration(id))
-				slot.down.left:SetEnabled(true)
+				there, left = (GetTotemInfo(id)), (GetTotemDuration(id))
 			end
+			if left then
+				slot.down.left:SetDuration(left)
+			end
+			slot.down.left:SetEnabled(left ~= nil)
 			slot.down:SetAlphaFromBoolean(type(there) ~= "nil" and there, 1, 0)
 		end
 	end
@@ -417,20 +421,10 @@ local function TotemBar()
 	return bar
 end
 
+-- Each of these starts by itself, so one that fails leaves the others as they should be.
 UI.OnLogin(function()
 	local main = MainActionBar
-	local parts = {
-		BarPart("bars", { { main, MultiBarBottomLeft } }),
-		BarPart("barleft", { { MultiBarBottomRight } }),
-		BarPart("barright", { { MultiBarRight } }),
-		BarPart("sideright", { { MultiBarLeft }, { MultiBar5 } }, true),
-		BarPart("sideleft", { { MultiBar6 }, { MultiBar7 } }, true),
-	}
-	local small = BarPart("smallbar", { { PetActionBar }, { StanceBar }, { TotemBar() } })
-	-- With the mouse on one of them, the action bars and the small bar above them both show.
-	parts[1].hoverFrames, small.hoverFrames = { small.holder }, { parts[1].holder }
-
-	-- The main bar's own art. The bar itself must not catch clicks where it used to be.
+	-- The main bar's own art, with the gryphons at its ends. The bar itself must not catch clicks where it used to be.
 	main:EnableMouse(false)
 	main.BorderArt:SetAlpha(0)
 	main.EndCaps:SetAlpha(0)
@@ -447,7 +441,22 @@ UI.OnLogin(function()
 	end
 	hooksecurefunc(main, "UpdateDividers", NoDividers)
 	NoDividers()
+end)
 
+UI.OnLogin(function() BarPart("bars", { { MainActionBar, MultiBarBottomLeft } }) end)
+UI.OnLogin(function() BarPart("barleft", { { MultiBarBottomRight } }) end)
+UI.OnLogin(function() BarPart("barright", { { MultiBarRight } }) end)
+UI.OnLogin(function() BarPart("sideright", { { MultiBarLeft }, { MultiBar5 } }, true) end)
+UI.OnLogin(function() BarPart("sideleft", { { MultiBar6 }, { MultiBar7 } }, true) end)
+UI.OnLogin(function()
+	local small, large = BarPart("smallbar", { { PetActionBar }, { StanceBar }, { TotemBar() } }), Parts.all.bars
+	-- With the mouse on one of them, the action bars and the small bar above them both show.
+	if large then
+		large.hoverFrames, small.hoverFrames = { small.holder }, { large.holder }
+	end
+end)
+
+UI.OnLogin(function()
 	hooksecurefunc("ActionButton_UpdateRangeIndicator", function(button, checks, inRange)
 		if skinned[button] and button.HotKey then
 			button.tooFar = checks and not inRange or false
@@ -466,8 +475,10 @@ UI.OnLogin(function()
 	end)
 
 	local function AllSlots()
-		for _, part in ipairs(parts) do
-			Slots(part)
+		for _, key in ipairs({ "bars", "barleft", "barright", "sideright", "sideleft" }) do
+			if Parts.all[key] then
+				Slots(Parts.all[key])
+			end
 		end
 	end
 	UI.RegisterEvent("ACTIONBAR_SLOT_CHANGED", AllSlots)

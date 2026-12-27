@@ -17,7 +17,7 @@ A clean, minimal replacement for the HUD in **World of Warcraft: Forever**: slan
 - **Map**, round, with the area, the time, your group in class colours, and small signs for mail, a queue or a dungeon
 - **Chat** with the time beside each message and a background that is there only for the mouse and while you type
 - **Experience**, or the reputation you follow at the highest level
-- **Menu and bag buttons** that show when the mouse is there
+- **Menu and bag buttons** are hidden, as their keys do the same. You can have them back, for when the mouse is there
 
 By default your own frame and the action bars show in a fight or with a target, and fade away when nothing is going on.
 

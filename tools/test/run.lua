@@ -12,7 +12,7 @@ local function check(ok, what)
 end
 local function near(a, b) return math.abs(a - b) < 0.6 end
 
-game.units.player = { name = "Zanju", class = "ROGUE", player = true, level = 52, health = 2684, max = 3312, power = 80, powerMax = 100, powerType = "ENERGY",
+game.units.player = { name = "Zanju", class = "SHAMAN", player = true, level = 52, health = 2684, max = 3312, power = 80, powerMax = 100, powerType = "ENERGY",
 	buffs = { {}, {}, { count = 3 } }, debuffs = { { kind = "Curse" } }, at = { 0, 0 }, shield = 100, heal = 200 }
 for i = 1, 40 do
 	game.actions[i] = {}
@@ -58,6 +58,10 @@ at(parts.map.holder, 3160, 24, 256, 292, "the map")
 at(parts.chat.panel, 24, 1148, 480, 228, "the chat")
 at(ChatFrame1, 32, 1184, 464, 184, "the chat's words")
 check(parts.player.holder:GetAlpha() == 0, "the player's frame shows with nothing to do")
+check(MainActionBar.EndCaps:GetAlpha() == 0, "the gryphons show")
+check(not MicroMenuContainer:IsVisible() and not BagsBar:IsVisible(), "the menu and bag buttons show")
+BagsBar:SetParent(UIParent)
+check(not BagsBar:IsVisible(), "the game brings the bag buttons back")
 check(not units.target:IsVisible(), "a target's frame without a target")
 
 local enemy = { name = "Burning Blade Cultist", class = "WARLOCK", level = 58, enemy = true, health = 620, max = 1000, power = 90, powerMax = 100, rank = "elite", mark = 8,
@@ -340,7 +344,9 @@ SlashCmdList.THEINTERFACEPOD()
 game.tick(0.5)
 S.Set("hud", "glass", 0)
 S.Set("bars", "slot", 48)
+S.Set("menu", "on", true)
 S.Set("menu", "show", "always")
+check(MicroMenuContainer:IsVisible() and BagsBar:IsVisible() and BagsBar:GetAlpha() == 1, "the menu and bag buttons don't come back")
 game.fight(true) -- a fight closes it and keeps the changes
 check(not UI.editing and not window:IsVisible() and TheInterfacePodDB.parts.bars.slot == 48, "a fight doesn't close move mode")
 game.fight(false)
@@ -380,5 +386,17 @@ local edit = find("Button", function(o) return o:IsVisible() and o.label and o.l
 game.click(edit)
 game.tick(0.5)
 check(UI.editing and not ThePodOptions:IsVisible() and TheInterfacePodEdit:IsVisible(), "the options don't lead to move mode")
+
+-- A hunter has no totems, and the game says nothing about them: the pet's bar has to be there all the same.
+game = dofile(POD .. "/tools/test/game.lua")
+dofile("tools/test/more.lua")(game)
+game.units.player = { name = "Zanju", class = "HUNTER", player = true, level = 52, health = 1, max = 2, power = 1, powerMax = 2, powerType = "MANA", at = { 0, 0 } }
+game.load("ThePod", POD)
+UI = game.load("TheInterfacePod", ".")
+game.login()
+PetActionBar:Show()
+UI.Parts.Apply("smallbar")
+check(#UI.Parts.all.smallbar.bars == 2 and PetActionBar.actionButtons[1].slot and UI.Parts.all.smallbar.backs[1]:IsShown(), "a hunter has no pet bar of ours")
+check(MainActionBar.EndCaps:GetAlpha() == 0, "a hunter still has the gryphons")
 
 print("All good: " .. checks .. " checks, " .. #game.made .. " frames, pictures and texts")

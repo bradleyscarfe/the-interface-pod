@@ -134,7 +134,7 @@ def spark(name, glow):
             return 255, 0
         return 255, 0.5 * x / glow if x < glow else 1 if x < glow + 2 else 0.35 * (wide - x) / 6
 
-    shades(name, wide, 8, tone)
+    shades(name, 32, 8, tone)  # the game wants sides of 8, 16, 32 and so on
 
 
 spark("Spark", 24)

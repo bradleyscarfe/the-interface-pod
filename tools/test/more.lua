@@ -198,6 +198,12 @@ return function(game)
 		end
 	end
 
+	-- What the game says at the top of the screen: red, yellow and with a sound.
+	game.sounds, BLACK_LISTED_MESSAGE_TYPES = {}, { [3] = true }
+	function GetGameMessageInfo(kind) return "ERR_" .. kind, kind == 2 and 77 or nil, kind == 1 and 11 or nil end
+	C_Sound = { PlayVocalErrorSound = function(voice) table.insert(game.sounds, voice) end }
+	function PlaySound(sound) table.insert(game.sounds, sound) end
+
 	function tContains(list, item) for _, one in pairs(list) do if one == item then return true end end return false end
 
 	-- Places, groups and quests ----------------------------------------------------------------------------------------
@@ -406,6 +412,12 @@ return function(game)
 				end
 			end
 		end }
+
+		local errors = CreateFrame("Frame", "UIErrorsFrame", UIParent)
+		errors:RegisterEvent("UI_ERROR_MESSAGE")
+		errors:RegisterEvent("UI_INFO_MESSAGE")
+		errors:SetScript("OnEvent", function(_, event) game.told = event end)
+		function errors:GetMessagesSuppressed() return false end
 
 		-- The totem bar's own, older flyout.
 		local totems = CreateFrame("Frame", "MultiCastFlyoutFrame", bar)

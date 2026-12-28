@@ -31,7 +31,7 @@ end
 Settings.SIZE = slider("scale", "Size", 100, 50, 200, 5, "%")
 
 Settings.WHOLE = { key = "hud", name = "Whole HUD", options = {
-	switch("chatFade", "Fade chat when quiet", true),
+	switch("chatFade", "Fade chat when quiet", true), switch("errors", "Red error messages", false),
 } }
 
 Settings.PARTS = {

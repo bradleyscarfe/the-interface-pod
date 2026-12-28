@@ -24,5 +24,6 @@ Parts\Map.lua
 Parts\Chat.lua
 Parts\Experience.lua
 Parts\Menu.lua
+Parts\Errors.lua
 Edit\EditMode.lua
 Options.lua

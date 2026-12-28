@@ -52,6 +52,7 @@ Turn off other addons that replace the same parts of the HUD, or the two will ge
 - The game locks clickable frames in a fight. Changes to them wait until the fight is over.
 - Which action bars there are is set in the game: Options > Gameplay > Action Bars. Bars 5 and 6 (right side) and 7 and 8 (left side) are also off here until you turn them on with `/hud`.
 - Right-click the clock for the calendar.
+- The game's red error messages, such as "Out of range", are hidden. Turn them on with **Red error messages** under Whole HUD in the options. This also hides ones like "Inventory is full".
 - In a group the map shows your group only outside dungeons: inside, the game keeps to itself where everyone is.
 - Raid frames and vehicle bars are the game's own.
 - The addon is in English only.

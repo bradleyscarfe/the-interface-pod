@@ -333,6 +333,25 @@ do
 end
 S.Reset()
 
+-- The game's red messages are gone, but not the yellow ones, and not the sound a red one comes with: once, however often it is said.
+do
+	local function say(event, kind) game.told, game.sounds = nil, {}; game.fire(event, kind, "words"); return game.told, table.concat(game.sounds, " ") end
+	local told, sound = say("UI_ERROR_MESSAGE", 1)
+	check(not told and sound == "11", "a red message is there, or its voice isn't")
+	told, sound = say("UI_ERROR_MESSAGE", 1)
+	check(not told and sound == "", "the same voice again at once")
+	game.tick(3)
+	check(select(2, say("UI_ERROR_MESSAGE", 1)) == "11" and select(2, say("UI_ERROR_MESSAGE", 2)) == "77" and select(2, say("UI_ERROR_MESSAGE", 3)) == "", "the sounds of the red messages")
+	check(say("UI_INFO_MESSAGE", 1), "the yellow messages are gone too")
+	S.Set("hud", "errors", true)
+	told, sound = say("UI_ERROR_MESSAGE", 2)
+	check(told and sound == "", "the red messages can't be turned on, or sound twice")
+	S.Reset("hud")
+	check(not say("UI_ERROR_MESSAGE", 2), "the red messages stay on")
+	UIErrorsFrame:RegisterEvent("UI_ERROR_MESSAGE")
+	check(not say("UI_ERROR_MESSAGE", 1), "a macro brings the red messages back")
+end
+
 -- Flyouts: opened for the first time in a fight, when only their pictures can be changed. As large as the slots, on black, and
 -- the mouse on them keeps their own bar on the screen, and no other.
 do

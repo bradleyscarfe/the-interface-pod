@@ -53,6 +53,7 @@ Turn off other addons that replace the same parts of the HUD, or the two will ge
 - Which action bars there are is set in the game: Options > Gameplay > Action Bars. Bars 5 and 6 (right side) and 7 and 8 (left side) are also off here until you turn them on with `/hud`.
 - Right-click the clock for the calendar.
 - The game's red error messages, such as "Out of range", are hidden. Turn them on with **Red error messages** under Whole HUD in the options. This also hides ones like "Inventory is full".
+- The game's scrolling combat text is off, for damage, healing and everything else. Turn it on with **Scrolling combat text** in the same place. Do that before you remove the addon, or the game's own settings for it stay off.
 - In a group the map shows your group only outside dungeons: inside, the game keeps to itself where everyone is.
 - Raid frames and vehicle bars are the game's own.
 - The addon is in English only.

@@ -333,23 +333,30 @@ do
 end
 S.Reset()
 
--- The game's red messages are gone, but not the yellow ones, and not the sound a red one comes with: once, however often it is said.
+-- The game's red messages are gone, but not the yellow ones.
 do
-	local function say(event, kind) game.told, game.sounds = nil, {}; game.fire(event, kind, "words"); return game.told, table.concat(game.sounds, " ") end
-	local told, sound = say("UI_ERROR_MESSAGE", 1)
-	check(not told and sound == "11", "a red message is there, or its voice isn't")
-	told, sound = say("UI_ERROR_MESSAGE", 1)
-	check(not told and sound == "", "the same voice again at once")
-	game.tick(3)
-	check(select(2, say("UI_ERROR_MESSAGE", 1)) == "11" and select(2, say("UI_ERROR_MESSAGE", 2)) == "77" and select(2, say("UI_ERROR_MESSAGE", 3)) == "", "the sounds of the red messages")
-	check(say("UI_INFO_MESSAGE", 1), "the yellow messages are gone too")
+	local function say(event) game.told = nil; game.fire(event, 1, "words"); return game.told end
+	check(not say("UI_ERROR_MESSAGE") and say("UI_INFO_MESSAGE"), "a red message is there, or the yellow ones are gone too")
 	S.Set("hud", "errors", true)
-	told, sound = say("UI_ERROR_MESSAGE", 2)
-	check(told and sound == "", "the red messages can't be turned on, or sound twice")
+	check(say("UI_ERROR_MESSAGE"), "the red messages can't be turned on")
 	S.Reset("hud")
-	check(not say("UI_ERROR_MESSAGE", 2), "the red messages stay on")
+	check(not say("UI_ERROR_MESSAGE"), "the red messages stay on")
 	UIErrorsFrame:RegisterEvent("UI_ERROR_MESSAGE")
-	check(not say("UI_ERROR_MESSAGE", 1), "a macro brings the red messages back")
+	check(not say("UI_ERROR_MESSAGE"), "a macro brings the red messages back")
+end
+
+-- No combat text scrolls, and the game's settings for it are kept for whoever wants it back.
+do
+	local cvars = game.cvars
+	check(cvars.enableFloatingCombatText == "0" and cvars.floatingCombatTextDodgeParryMiss_v2 == "0" and not CombatText:IsShown(), "combat text still scrolls")
+	check(cvars.floatingCombatTextFloatMode_v2 == "1" and cvars.floatingCombatTextAuras_v2 == nil, "a setting was changed that isn't one of these")
+	cvars.floatingCombatTextDodgeParryMiss_v2 = "1"
+	game.fire("VARIABLES_LOADED")
+	check(cvars.floatingCombatTextDodgeParryMiss_v2 == "0", "settings that come late turn the text on")
+	S.Set("hud", "combatText", true)
+	check(cvars.enableFloatingCombatText == "1" and cvars.floatingCombatTextDodgeParryMiss_v2 == "1" and cvars.floatingCombatTextCombatDamage_v2 == "0" and CombatText:IsShown(), "the combat text doesn't come back as it was")
+	S.Reset("hud")
+	check(cvars.enableFloatingCombatText == "0", "the combat text stays on")
 end
 
 -- Flyouts: opened for the first time in a fight, when only their pictures can be changed. As large as the slots, on black, and

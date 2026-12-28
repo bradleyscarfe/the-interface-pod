@@ -16,7 +16,8 @@
   - The map is round, with small signs on its edge for mail, a queue and a dungeon, and your group in class colours. The square map and the coordinates are gone. The calendar opens with a right-click on the clock.
   - Each chat message has its time beside it. The black background and the tabs show only for the mouse and while you type. They fade in, and out again 5 seconds later. The border of the box you type in has the channel's colour.
   - Numbers and other small words in Roboto Mono have a thin shadow instead of an outline, and cleaner edges.
-- The red messages at the top of the screen (out of range, not enough mana and the like) are hidden. The yellow ones and the sounds stay. Turn them on again under Whole HUD in the options.
+- The red messages at the top of the screen (out of range, not enough mana and the like) are hidden, and their sounds with them. The yellow ones stay.
+- All of the game's scrolling combat text is off: damage and healing over others, and what scrolls beside your own character. Both can be turned on again under Whole HUD in the options.
 - The game's menu and bag buttons are hidden. Turn them on again under Action bars in the options.
 - What you had changed about these parts goes back to how it comes, as their sizes and places are new.
 - The Interface Pod now needs The Pod, the addon with what my addons share. Install it beside this one and restart the game.

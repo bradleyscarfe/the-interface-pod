@@ -198,12 +198,6 @@ return function(game)
 		end
 	end
 
-	-- What the game says at the top of the screen: red, yellow and with a sound.
-	game.sounds, BLACK_LISTED_MESSAGE_TYPES = {}, { [3] = true }
-	function GetGameMessageInfo(kind) return "ERR_" .. kind, kind == 2 and 77 or nil, kind == 1 and 11 or nil end
-	C_Sound = { PlayVocalErrorSound = function(voice) table.insert(game.sounds, voice) end }
-	function PlaySound(sound) table.insert(game.sounds, sound) end
-
 	function tContains(list, item) for _, one in pairs(list) do if one == item then return true end end return false end
 
 	-- Places, groups and quests ----------------------------------------------------------------------------------------
@@ -214,7 +208,7 @@ return function(game)
 	function UnitPosition(id) local unit = game.units[id]; if unit and unit.at and not game.dungeon then return unit.at[1], unit.at[2], 0, 1 end end
 	C_Minimap = { GetViewRadius = function() return 200 end }
 	function GetPlayerFacing() return 1 end
-	game.cvars = { showTimestamps = "%H:%M " }
+	game.cvars = { showTimestamps = "%H:%M ", enableFloatingCombatText = "1", floatingCombatTextCombatDamage_v2 = "0", floatingCombatTextDodgeParryMiss_v2 = "1", floatingCombatTextFloatMode_v2 = "1" }
 	function GetCVar(name) return game.cvars[name] end
 	function SetCVar(name, value) game.cvars[name] = value end
 	function GetCVarBool(name) return game.cvars[name] == "1" end
@@ -417,7 +411,7 @@ return function(game)
 		errors:RegisterEvent("UI_ERROR_MESSAGE")
 		errors:RegisterEvent("UI_INFO_MESSAGE")
 		errors:SetScript("OnEvent", function(_, event) game.told = event end)
-		function errors:GetMessagesSuppressed() return false end
+		CreateFrame("Frame", "CombatText", UIParent)
 
 		-- The totem bar's own, older flyout.
 		local totems = CreateFrame("Frame", "MultiCastFlyoutFrame", bar)

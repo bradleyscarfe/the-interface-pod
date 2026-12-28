@@ -1,5 +1,5 @@
 --[[
-Map: the game's own small map, round and on black, with the area's name above it in the colour of who it belongs to and the
+Map: the game's own small map, round and on a dark plate, with the area's name above it in the colour of who it belongs to and the
 time below. Small signs on its edge say when there is mail, a queue or a dungeon, and only then. The buttons for zooming,
 tracking and the addons appear when the mouse is over it.
 ]]
@@ -24,7 +24,7 @@ UI.OnLogin(function()
 	local cluster, map = MinimapCluster, Minimap
 
 	local disc = CreateFrame("Frame", nil, holder)
-	Style.Texture(disc, "BACKGROUND", "round", "black"):SetAllPoints()
+	Style.Texture(disc, "BACKGROUND", "round", "hud"):SetAllPoints()
 	map:SetParent(disc)
 	map:ClearAllPoints()
 	map:SetPoint("CENTER")
@@ -137,7 +137,7 @@ UI.OnLogin(function()
 			local dot = CreateFrame("Frame", nil, map)
 			dot:SetSize(Look.disc.dot, Look.disc.dot)
 			dot:SetFrameLevel(level - 5)
-			Style.Texture(dot, "BACKGROUND", "dot", "black"):SetAllPoints()
+			Style.Texture(dot, "BACKGROUND", "dot", "hud"):SetAllPoints()
 			dot.middle = Style.Texture(dot, "ARTWORK", "dot")
 			dot.middle:SetPoint("TOPLEFT", Look.disc.dotEdge, -Look.disc.dotEdge)
 			dot.middle:SetPoint("BOTTOMRIGHT", -Look.disc.dotEdge, Look.disc.dotEdge)

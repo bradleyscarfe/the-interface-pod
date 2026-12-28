@@ -3,15 +3,15 @@ Needs Pillow and cairosvg. Usage, from the repo's root: python3 tools/make_media
 
 The marks (leader, elite, boss, fight, resting, mail) and the dragons come from tools/art, drawn in the Designer project;
 the map's and nameplates' signs there are from Material Symbols. Shapes that are stretched keep a fixed corner, which
-Core/Look.lua and Core/Style.lua know the size of. Light and shadow (Sheen, IconSheen, RingShade ...) and the dragons are
-the only pictures with colours of their own.
+Core/Look.lua and Core/Style.lua know the size of. Light and shadow (Sheen, IconSheen, RingShade ...), the arrow and the dragons
+are the only pictures with colours of their own.
 """
 import io
 import math
 import pathlib
 
 import cairosvg
-from PIL import Image, ImageDraw, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OVER = 8  # shapes are drawn this much larger and shrunk, for smooth edges
@@ -122,8 +122,23 @@ shades("EmptySlot", 8, 64, lambda _, down: (0, 0.45 * (1 - down)))
 shades("Press", 64, 64, lambda x, y: (0, 0.4 + 0.6 * max(0, 1 - y / 0.2, 1 - x / 0.1, 1 - (1 - x) / 0.1) ** 2 * 0.8))
 # A bar's second colour, stronger towards the end of what is full.
 shades("Fade", 64, 8, lambda x, _: (255, (x * 64 - 0.5) / 63))
-# The light on a bar's end: 24 of glow, a line of 2, and 6 behind it. Its first and last columns are empty, as they are stretched.
-shades("Spark", 32, 8, lambda x, _: (255, 0 if x < 0.04 or x > 0.96 else 0.5 * x / 0.75 if x < 0.75 else 1 if x < 0.8125 else 0.35 * (1 - x) / 0.1875))
+
+
+def spark(name, glow):
+    """The light on a bar's end: the glow, a line of 2, and 6 behind it. Its first and last columns are empty, as they are stretched."""
+    wide = glow + 8
+
+    def tone(x, _):
+        x *= wide
+        if x < 1 or x > wide - 1:
+            return 255, 0
+        return 255, 0.5 * x / glow if x < glow else 1 if x < glow + 2 else 0.35 * (wide - x) / 6
+
+    shades(name, 32, 8, tone)  # the game wants sides of 8, 16, 32 and so on
+
+
+spark("Spark", 24)
+spark("SparkSmall", 16)  # for the pet and the target's target
 # Half of a rectangle: below the line from the top right to the bottom left.
 large = Image.new("L", (32 * OVER, 32 * OVER), 0)
 ImageDraw.Draw(large).polygon([(32 * OVER, 0), (32 * OVER, 32 * OVER), (0, 32 * OVER)], fill=255)
@@ -140,11 +155,15 @@ def end(name, size, high, corner, left=False):
     polygon(name, *size, ((wide, high), [(-50, 0), (wide, 0), (wide - cut, high), (-50, high)]), corner, left=left)
 
 
-end("BodyEnd", (64, 64), 60, 6)  # behind the player's bars
+end("BodyEnd", (64, 64), 56, 6)  # behind the player's bars
 end("PlateEnd", (32, 32), 16, 4)  # behind a nameplate's bar
 # What cuts a bar to its shape: the health bar, and the power bar and a nameplate's bar.
-end("ThickMask", (32, 64), 36, 2, True)
+end("ThickMask", (32, 64), 32, 2, True)
 end("ThinMask", (16, 16), 12, 2, True)
+# The same three for the pet and the target's target.
+end("BodyEndSmall", (32, 32), 29, 4)
+end("ThickMaskSmall", (16, 16), 14, 2, True)
+end("ThinMaskSmall", (8, 8), 6, 2, True)
 
 # Black around round corners of 2 (at 0.375), to lie on something square.
 rounded("Corners", 2 / 0.375)
@@ -153,9 +172,25 @@ save("Corners", Image.eval(corners, lambda a: 255 - a))
 rounded("SlotLine", 2 / 0.375, 2 / 0.375)
 # A glow of 8 around something with square corners; it lies 8 further out on each side and is empty in the middle.
 shades("Glow", 64, 64, lambda x, y: (255, 0 if max(abs(x - 0.5), abs(y - 0.5)) < 0.5 - 21 / 64 else max(0, 1 - math.hypot(max(0, 21 - 64 * min(x, 1 - x)), max(0, 21 - 64 * min(y, 1 - y))) / 21) ** 2))
+# The same around something with a corner of 6, which lies on its middle. Drawn at half its size.
+shades("Halo", 64, 64, lambda x, y: (255, max(0, 1 - max(0, math.hypot(max(0, 28 - 64 * min(x, 1 - x)), max(0, 28 - 64 * min(y, 1 - y))) - 12) / 16) ** 2))
+# Between two combo points: 3 wide and 8 high, and leaning.
+wide = 3 + 8 * LEAN
+large = Image.new("L", (32 * OVER, 32 * OVER), 0)
+ImageDraw.Draw(large).polygon([(n * 32 * OVER / wide, m * 32 * OVER) for n, m in ((8 * LEAN, 0), (wide, 0), (3, 1), (0, 1))], fill=255)
+save("Gap", large.resize((32, 32), Image.BOX))
 corner = Image.new("L", (16 * OVER, 16 * OVER), 0)
 ImageDraw.Draw(corner).polygon([(0, 0), (16 * OVER, 0), (16 * OVER, 16 * OVER)], fill=255)
 save("Corner", corner.resize((16, 16), Image.BOX))
+# The arrow of a slot that opens more spells: white, with a dark rim to stand out from any icon. It points up.
+points = [(16, 8), (28, 22), (4, 22)]
+arrow, rim = Image.new("L", (32 * OVER, 32 * OVER), 0), Image.new("L", (32 * OVER, 32 * OVER), 0)
+ImageDraw.Draw(arrow).polygon([(x * OVER, y * OVER) for x, y in points], fill=255)
+ImageDraw.Draw(rim).polygon([(x * OVER, y * OVER) for x, y in points], fill=255, outline=255, width=1)
+rim = rim.filter(ImageFilter.MaxFilter(4 * OVER + 1)).filter(ImageFilter.GaussianBlur(OVER))
+arrow, rim = arrow.resize((32, 32), Image.BOX), rim.resize((32, 32), Image.BOX)
+picture = Image.merge("RGBA", (arrow, arrow, arrow, ImageChops.lighter(arrow, rim)))
+picture.save(ROOT / "Media" / "Arrow.tga")
 
 
 # The ring around a portrait: light at the top, dark at the bottom; and the shadow inside the portrait's edge.
@@ -168,13 +203,17 @@ def ring(x, y):
     return grey, strength * max(0, min(1, (1 - in_circle(x, y)) * 64 + 0.5))
 
 
-def face(x, y):
-    far = in_circle(x, y)
-    return 0, 0 if far > 1 else ramp(far, (0, 0), (1 - 4 / 32, 0), (1 - 2 / 32, 0.28), (1, 0.8))
+def face(wide):
+    """The shadow is so wide, as a share of the portrait's radius."""
+    def tone(x, y):
+        far = in_circle(x, y)
+        return 0, 0 if far > 1 else ramp(far, (0, 0), (1 - wide, 0), (1 - wide / 2, 0.28), (1, 0.8))
+    return tone
 
 
 shades("RingShade", 128, 128, ring)
-shades("FaceShade", 128, 128, face)
+shades("FaceShade", 128, 128, face(4 / 40))
+shades("FaceShadeSmall", 64, 64, face(3 / 22))
 shape("PlateRing", 32, ("circle", (0, 0, 32, 32), 255, {}), ("circle", (32 / 12, 32 / 12, 32 - 32 / 12, 32 - 32 / 12), 0, {}))
 
 # A shield's stripes: 2 of white and 3 between, across a bar that leans. The game leans the picture with the bar, so here

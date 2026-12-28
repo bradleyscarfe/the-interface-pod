@@ -1,7 +1,7 @@
 --[[
 Cast: a bar for a spell being cast. The player's and the target's frames, the nameplates and the focus use the same one.
 
-	local bar = UI.Cast.New(parent, { corner = "panel", flip = true })   -- black around it, slanting light on its end
+	local bar = UI.Cast.New(parent, { corner = "panel", flip = true })   -- dark around it, slanting light on its end
 	bar:Layout(width, height, border, pad)        -- the size of the bar itself; the border goes around it
 	local strip = UI.Cast.New(parent)             -- or only a thin strip, as the focus has
 	bar:SetUnit("nameplate3")                     -- or nil, to stop watching
@@ -73,18 +73,26 @@ function Bar:Start()
 	end
 	Anim.Stop(self, "leave")
 	self.ended:SetAlpha(0)
-	self.casting = true
+	self.casting, self.why = true, nil
 	self:Show()
 	Anim.Fade(self, 1)
 	return true
 end
 
--- How a cast ends: it fades, and one that was stopped turns red first and says why.
-function Bar:End(text)
-	if not self.casting then
+-- How a cast ends: it fades, and one that didn't get to its end changes its colour first and says why. Several events can tell
+-- of the same end, in any order: the one that knows more wins.
+local WHY = { failed = { rank = 1, text = "Failed", colours = "locked", out = "failOut" }, broken = { rank = 1, text = "Failed", colours = "stopped", out = "castOut" },
+	interrupted = { rank = 2, text = "Interrupted", colours = "stopped", out = "castOut" } }
+function Bar:End(why)
+	why = WHY[why]
+	if not self.casting and not (self:IsShown() and why and why.rank > (self.why and self.why.rank or 0)) then
 		return
 	end
-	self.casting, self.duration = false, nil
+	self.casting, self.duration, self.why = false, nil, why
+	local text = why and why.text
+	if why then
+		self.ended:Paint(Look.meter[why.colours])
+	end
 	if self.name then
 		if text then
 			self.name:SetText(text)
@@ -93,11 +101,11 @@ function Bar:End(text)
 		self.bar:Light(0)
 	end
 	Anim.Stop(self, "fade")
-	local turn = Look.motion.castTurn
-	local whole = turn + Look.motion.castOut
+	local turn, out = Look.motion.castTurn, Look.motion[why and why.out or "castOut"]
+	local whole = turn + out
 	Anim.Run(self, "leave", whole, function(t)
 		self.ended:SetAlpha(text and math.min(1, t * whole / turn) or 0)
-		self.fadeAlpha = math.min(1, (1 - t) * whole / Look.motion.castOut)
+		self.fadeAlpha = math.min(1, (1 - t) * whole / out)
 		self:SetAlpha(self.fadeAlpha)
 	end, function() self:Hide() end, true)
 end
@@ -105,7 +113,7 @@ end
 function Bar:Stop()
 	Anim.Stop(self, "leave")
 	Anim.Stop(self, "fade")
-	self.casting, self.duration, self.fadeAlpha = false, nil, 0
+	self.casting, self.duration, self.why, self.fadeAlpha = false, nil, nil, 0
 	self.ended:SetAlpha(0)
 	self:SetAlpha(0)
 	self:Hide()
@@ -123,19 +131,26 @@ function Bar:SetUnit(unit)
 	end
 end
 
-local function OnEvent(self, event)
+-- Your own cast is red when somebody interrupted it, and grey when it failed by itself: you moved, or cancelled it. The event
+-- names who did it, which can be hidden from us, but not that there is a name.
+local function Broken(self, by)
+	local someone = type(by) ~= "nil" and (UI.issecret(by) or by ~= "" and by ~= UnitGUID(self.unit))
+	return self.unit == "player" and not someone and "failed" or "interrupted"
+end
+
+local function OnEvent(self, event, _, _, _, by)
 	if event == "UNIT_SPELLCAST_START" or event == "UNIT_SPELLCAST_CHANNEL_START" then
 		self:Start()
 	elseif event == "UNIT_SPELLCAST_INTERRUPTED" then
-		self:End("Interrupted")
+		self:End(Broken(self, by))
 	elseif event == "UNIT_SPELLCAST_FAILED" then
 		-- Also sent for a spell that failed while another is being cast.
 		if self.casting and not self:Read() then
-			self:End("Failed")
+			self:End(self.unit == "player" and "failed" or "broken")
 		end
 	elseif event == "UNIT_SPELLCAST_STOP" or event == "UNIT_SPELLCAST_CHANNEL_STOP" then
 		if self.casting and not self:Read() then
-			self:End()
+			self:End(event == "UNIT_SPELLCAST_CHANNEL_STOP" and type(by) ~= "nil" and Broken(self, by) == "interrupted" and "interrupted" or nil)
 		end
 	elseif self.casting then
 		self:Read()
@@ -191,26 +206,29 @@ function Cast.New(parent, how)
 	if how then
 		Style.Tray(cast, nil, how.corner)
 		cast.bar = Style.Meter(cast, { flip = how.flip, corners = true })
-		-- A whole red bar, to lie on the one that was stopped.
+		-- A whole bar in the colours of how it ended, to lie on the one that was stopped.
 		cast.ended = CreateFrame("Frame", nil, cast.bar)
 		cast.ended:SetAllPoints(cast.bar)
 		cast.ended:SetFrameLevel(cast.bar:GetFrameLevel() + 4)
+		local layers = {}
 		for i, name in ipairs({ "white", "fade", "sheen" }) do
-			local layer = Style.Texture(cast.ended, "ARTWORK", name, nil, i)
-			layer:SetAllPoints()
-			if name ~= "sheen" then
-				layer:SetVertexColor(unpack(Look.meter.stopped[name == "fade" and "to" or "from"]))
-			end
-			if name == "fade" and how.flip then
-				layer:SetTexCoord(1, 0, 0, 1)
-			end
+			layers[name] = Style.Texture(cast.ended, "ARTWORK", name, nil, i)
+			layers[name]:SetAllPoints()
 		end
-		cast.name = Style.LitText(cast.bar.over, "tiny")
+		if how.flip then
+			layers.fade:SetTexCoord(1, 0, 0, 1)
+		end
+		function cast.ended:Paint(colours)
+			layers.white:SetVertexColor(unpack(colours.from))
+			layers.fade:SetVertexColor(unpack(colours.to))
+		end
+		cast.name = Style.LitText(cast.bar.over, "number")
 		cast.time = Style.LitText(cast.bar.over, "number", "lit", how.flip and "LEFT" or "RIGHT")
 	else
 		cast.bar = Style.Bar(cast)
 		cast.ended = Style.Texture(cast.bar, "OVERLAY", "white", "stopped")
 		cast.ended:SetAllPoints(cast.bar)
+		cast.ended.Paint = function() end
 	end
 	cast:SetScript("OnEvent", OnEvent)
 	cast:SetScript("OnUpdate", OnUpdate)

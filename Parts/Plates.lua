@@ -3,12 +3,11 @@ Plates: the bars over enemies' heads, and the names over friends'. Each hangs on
 its place and its clicks and is made invisible. Nameplates the game forbids addons to touch (friends' in dungeons)
 stay as they are.
 
-Your target has a light blue border and is at full strength; the others are fainter until the mouse is over them. In a
-group and a fight, the bars say who the enemy is after, and all are at full strength.
+Your target has a light blue border. In a group and a fight, the bars say who the enemy is after.
 ]]
 
 local _, UI = ...
-local Style, Look, Anim, Parts, Settings, Units = UI.Style, UI.Look, UI.Anim, UI.Parts, UI.Settings, UI.Units
+local Style, Look, Parts, Settings, Units = UI.Style, UI.Look, UI.Parts, UI.Settings, UI.Units
 
 local plates = {} -- by the game's nameplate frame
 local shown = {} -- by unit
@@ -19,16 +18,40 @@ local function Get(key)
 	return Settings.Get("plates", key)
 end
 
--- The game's own drawing on a nameplate. It is only faded, so it can come back.
-local function HideTheGames(base, hide)
-	local theirs = base.UnitFrame
-	if not theirs then
-		return
+-- The game's own drawing on a nameplate. It is only faded, so it can come back. The game makes it visible again by itself,
+-- such as when its unit gets into a fight, so each time it does, it is faded again for as long as ours is on it.
+local faded = {} -- by the game's drawing: true while ours is on its nameplate, false after
+
+local function Fade(theirs)
+	theirs:SetAlpha(faded[theirs] and 0 or 1)
+	local highlight = theirs.selectionHighlight -- doesn't fade with the rest
+	if highlight then
+		highlight:SetAlpha(faded[theirs] and 0 or 0.25)
 	end
-	theirs:SetAlpha(hide and 0 or 1)
-	if theirs.selectionHighlight then
-		theirs.selectionHighlight:SetAlpha(hide and 0 or 0.25)
+end
+
+local function HideTheGames(theirs)
+	if faded[theirs] == nil then
+		local busy = false
+		local function Again()
+			if faded[theirs] and not busy then
+				busy = true
+				Fade(theirs)
+				busy = false
+			end
+		end
+		hooksecurefunc(theirs, "SetAlpha", Again)
+		if theirs.selectionHighlight then
+			hooksecurefunc(theirs.selectionHighlight, "SetVertexColor", Again)
+		end
 	end
+	faded[theirs] = true
+	Fade(theirs)
+end
+
+local function ShowTheGames(theirs)
+	faded[theirs] = false
+	Fade(theirs)
 end
 
 -- "52 | Morrag" and a guild below it, or a name and what they do.
@@ -36,8 +59,7 @@ function Plate:Friend()
 	local unit = self.unit
 	local name = UnitName(unit)
 	if UnitIsPlayer(unit) then
-		local _, class = UnitClass(unit)
-		local colour = type(class) ~= "nil" and C_ClassColor.GetClassColor(class)
+		local colour = UI.Units.ClassColour(unit)
 		if colour then
 			self.friend:SetTextColor(colour:GetRGB())
 		end
@@ -86,19 +108,18 @@ end
 -- Who it is: a player's class, how it feels about you, or how close it is to attacking you.
 function Plate:Colours()
 	local danger = self:Danger()
-	self.alarmed = danger and Get("threat") and IsInGroup() and UnitAffectingCombat("player") or false
-	if self.alarmed then
+	local alarmed = danger and Get("threat") and IsInGroup() and UnitAffectingCombat("player")
+	if alarmed then
 		self.health:Paint(Look.MeterOf(unpack(Look.threat[danger])))
 	else
 		local r, g, b = Units.RingColour(self.unit)
-		if UI.issecret(r) then -- a colour that can't be mixed: the same at both ends, on black
+		if UI.issecret(r) then -- a colour that can't be mixed: the same at both ends
 			self.health:PaintPlain(r, g, b)
 		else
 			self.health:Paint(Look.MeterOf(r, g, b))
 		end
 	end
-	Style.Colour(self.name, not self.alarmed and danger and danger >= 2 and "attacker" or "lit")
-	self:Strength()
+	Style.Colour(self.name, not alarmed and danger and danger >= 2 and "attacker" or "lit")
 end
 
 function Plate:Names()
@@ -154,18 +175,9 @@ end
 
 function Plate:Target()
 	self.chosen = UnitExists("target") and C_NamePlate.GetNamePlateForUnit("target") == self.base
-	local colour = self.chosen and "picked" or "black"
+	local colour = self.chosen and "picked" or "hud"
 	for _, piece in ipairs(self.border) do
 		Style.Colour(piece, colour)
-	end
-	self:Strength()
-end
-
-function Plate:Strength(instantly)
-	local strength = (self.chosen or self.over or self.alarmed) and 1 or Get("others") / 100
-	if strength ~= self.strength or instantly then
-		self.strength = strength
-		Anim.Fade(self.bars, strength, instantly and 0 or nil)
 	end
 end
 
@@ -222,7 +234,6 @@ function Plate:Meet(unit)
 		self:Quest()
 		self:Colours()
 		self:Target()
-		self:Strength(true)
 		self.cast:SetUnit(Get("cast") and unit or nil)
 		self.auras:SetUnit(unit)
 		-- Crowd control has its own place beside the bar.
@@ -264,8 +275,8 @@ local function New(base)
 	body:SetPoint("CENTER")
 	plate.body = body
 	plate.health = Style.Meter(body, { near = "thinMask", far = "thinMask" })
-	-- Black, or light blue around your target: both ends and the middle.
-	plate.border = { Style.End(body, "BACKGROUND", "plateEnd", "black", true), Style.End(body, "BACKGROUND", "plateEnd", "black"), Style.Texture(body, "BACKGROUND", "white", "black") }
+	-- Dark, or light blue around your target: both ends and the middle.
+	plate.border = { Style.End(body, "BACKGROUND", "plateEnd", "hud", true), Style.End(body, "BACKGROUND", "plateEnd", "hud"), Style.Texture(body, "BACKGROUND", "white", "hud") }
 
 	plate.level = Style.Circle(body, look.level)
 	plate.level:SetFrameLevel(body:GetFrameLevel() + 8)
@@ -287,8 +298,10 @@ local function New(base)
 	plate.auras = UI.Auras.New(bars, "none", { { key = "mine", filter = "HARMFUL|PLAYER", max = 6 }, { key = "rest", filter = "HARMFUL|PLAYER|!CROWD_CONTROL", max = 6 } }, { base = 24, gap = look.gap, plate = true })
 	plate.control = UI.Auras.New(bars, "none", { { key = "control", filter = "HARMFUL|CROWD_CONTROL", max = 2 } }, { base = 24, gap = look.gap, plate = true })
 	plate.friend = Style.LitText(plate, "label", "lit", "CENTER")
-	plate.friend:SetPoint("BOTTOM", plate, "CENTER")
-	plate.role = Style.LitText(plate, "tiny", "lit", "CENTER")
+	-- A friend has no bar, but the game still keeps the room for one, with its debuffs and cast. The name goes to the lower edge
+	-- of that, right over the head: from the middle it would float far above it.
+	plate.friend:SetPoint("BOTTOM", base)
+	plate.role = Style.LitText(plate, "number", "lit", "CENTER")
 	plate.role:SetPoint("TOP", plate.friend, "BOTTOM", 0, -2)
 	plate:SetScript("OnEvent", OnEvent)
 	plates[base] = plate
@@ -302,7 +315,10 @@ local function Added(unit)
 	end
 	local plate = plates[base] or New(base)
 	shown[unit] = plate
-	HideTheGames(base, true)
+	plate.theirs = base.UnitFrame
+	if plate.theirs then
+		HideTheGames(plate.theirs)
+	end
 	plate:Meet(unit)
 end
 
@@ -314,9 +330,12 @@ local function Removed(unit)
 		plate.cast:SetUnit(nil)
 		plate.auras:SetUnit(nil)
 		plate.control:SetUnit(nil)
-		plate.over = false
 		plate:Hide()
-		HideTheGames(plate.base, false)
+		-- The game has taken its drawing off the nameplate by now, and puts it on another later.
+		if plate.theirs then
+			ShowTheGames(plate.theirs)
+			plate.theirs = nil
+		end
 	end
 end
 
@@ -363,28 +382,6 @@ UI.OnLogin(function()
 				asked = false
 				Enemies("Quest")()
 			end)
-		end
-	end)
-
-	-- The game says when the mouse comes to someone, not when it leaves them.
-	local under
-	local function Mouse()
-		local base = UnitExists("mouseover") and C_NamePlate.GetNamePlateForUnit("mouseover")
-		if base ~= under then
-			for _, one in ipairs({ under or false, base or false }) do
-				local plate = one and plates[one]
-				if plate then
-					plate.over = one == base
-					plate:Strength()
-				end
-			end
-			under = base
-		end
-	end
-	UI.RegisterEvent("UPDATE_MOUSEOVER_UNIT", Mouse)
-	C_Timer.NewTicker(0.1, function()
-		if under then
-			Mouse()
 		end
 	end)
 

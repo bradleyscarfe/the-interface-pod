@@ -2,14 +2,14 @@
 Style: the pieces the HUD is drawn with. Every part is built from these, so a change to the look is made here or in
 Look and shows everywhere. A colour is given by its name in Look, and follows the dark or light design by itself.
 
-	UI.Style.Panel(frame)                       -- the see-through background, a frame of its own: panel:SetShown(on)
+	UI.Style.Panel(frame)                       -- the background, a frame of its own: panel:SetShown(on)
 	UI.Style.Text(frame, "label", "text")       -- on a panel
 	UI.Style.LitText(frame, "number")           -- on a bar or straight on the game: white with a dark outline
 	UI.Style.Ground(text, "quiet", panelIsOn)   -- for a text that is one or the other
 	UI.Style.Bar(frame)                         -- a status bar: bar:Fill(value, max, instantly), bar:Colour("health")
 	UI.Style.Colour(region, "gold")
 	UI.Style.Meter(frame, { flip = true })      -- a bar of the new design, slanted and with light on its end
-	UI.Style.Tray(frame)                        -- solid black with round corners
+	UI.Style.Tray(frame)                        -- in the HUD's own colour, with round corners
 
 A picture made with Slice or Pill is drawn at a scale of its own, and so are its offsets: give it whole corners of
 another frame to stand on, not distances.
@@ -21,7 +21,7 @@ local Look = UI.Look
 local Style = {}
 UI.Style = Style
 
-local coloured, panels = {}, {}
+local coloured = {}
 
 -- Paints a texture or a text in a named colour, and again whenever the design changes.
 function Style.Colour(region, name, alpha)
@@ -65,27 +65,35 @@ function Style.Pill(parent, layer, colour, height)
 	return texture
 end
 
--- colour: a dark one for a part that is the same in the light and the dark design.
-function Style.Panel(parent, around, colour)
+-- In the panels' colours, unless others are named.
+function Style.Panel(parent, around, colour, edge)
 	local panel = CreateFrame("Frame", nil, parent)
 	panel:SetFrameLevel(parent:GetFrameLevel())
 	panel:SetAllPoints(around or parent)
-	panel.colour = colour or "surface"
-	panel.fill = Style.Sliced(panel, "BACKGROUND", "panel", panel.colour, -8)
-	panel.edge = Style.Sliced(panel, "BACKGROUND", "edge", colour and "darkEdge" or "edge", -7)
-	panels[#panels + 1] = panel
+	Style.Sliced(panel, "BACKGROUND", "panel", colour or "surface", -8)
+	Style.Sliced(panel, "BACKGROUND", "edge", edge or "edge", -7)
 	return panel
 end
 
-function Style.Font(text, font, flags)
+-- With an outline (or the shadow that a font has instead) or without; when that isn't said, it stays as it was.
+function Style.Font(text, font, outlined)
 	local f = Look.font[font]
-	text.font, text.flags = font, flags or text.flags or ""
-	text:SetFont(f.file, f.size, text.flags)
+	if outlined ~= nil then
+		text.outlined = outlined
+	end
+	text.font = font
+	text:SetFont(f.file, f.size, text.outlined and f.outline or f.plain)
+	local shadow = text.outlined and f.shadow or false
+	if shadow or text.shadow then
+		text:SetShadowColor(0, 0, 0, shadow and 1 or 0)
+		text:SetShadowOffset(1, -1)
+	end
+	text.shadow = shadow
 end
 
 function Style.Text(parent, font, colour, justify)
 	local text = parent:CreateFontString(nil, "OVERLAY")
-	Style.Font(text, font, "")
+	Style.Font(text, font, false)
 	text:SetWordWrap(false)
 	text:SetJustifyH(justify or "LEFT")
 	Style.Colour(text, colour or "text")
@@ -94,12 +102,12 @@ end
 
 function Style.LitText(parent, font, colour, justify)
 	local text = Style.Text(parent, font, colour or "lit", justify)
-	Style.Font(text, font, "OUTLINE")
+	Style.Font(text, font, true)
 	return text
 end
 
 function Style.Ground(text, colour, panel)
-	Style.Font(text, text.font, panel and "" or "OUTLINE")
+	Style.Font(text, text.font, not panel)
 	Style.Colour(text, panel and colour or colour == "quiet" and "litQuiet" or "lit")
 end
 
@@ -138,7 +146,7 @@ end
 function Style.Bar(parent, withTrail)
 	local bar = Mixin(CreateFrame("StatusBar", nil, parent), Bar)
 	bar:SetStatusBarTexture(Look.picture.bar)
-	bar.empty = Style.Texture(bar, "BACKGROUND", "white", "empty")
+	bar.empty = Style.Texture(bar, "BACKGROUND", "white", "well")
 	bar.empty:SetAllPoints(bar)
 	if withTrail then
 		bar.trail = CreateFrame("StatusBar", nil, bar)
@@ -160,6 +168,7 @@ end
 
 	meter = Style.Meter(frame, { flip = true, far = "thickMask", near = "thinMask" })   -- flip: it empties towards the right;
 	                                                                                 -- far, near: how its two ends are cut
+	                                                                                 -- spark: another picture for the light
 	meter:Layout(width, height, cut)       -- cut: how far the moving end leans in; 0 is straight
 	meter:Fill(value, max)                 meter:Paint(Look.meter.health)
 	meter:Light(0.6)                       -- the light on its end; none on a full or an empty bar
@@ -204,9 +213,9 @@ function Meter:Paint(colours)
 	end
 end
 
--- One colour that is itself hidden, so it can't be mixed: the empty part is black.
+-- One colour that is itself hidden, so it can't be mixed: the empty part has none of it.
 function Meter:PaintPlain(r, g, b)
-	self:Paint({ from = { 0, 0, 0, 1 }, to = { 0, 0, 0, 1 }, empty = { 0, 0, 0, 1 } })
+	self:Paint({ from = { 0, 0, 0, 1 }, to = { 0, 0, 0, 1 }, empty = Look.Colour("well") })
 	self.base:SetVertexColor(r, g, b)
 	self.fade:SetVertexColor(r, g, b)
 end
@@ -276,7 +285,7 @@ function Meter:Layout(width, height, cut)
 		region:SetWidth(math.max(0.01, cut))
 	end
 	-- The light leans by where on the picture each corner is: the picture itself is straight and empty at its sides.
-	local long = Look.spark.width
+	local long = Look.spark[self.sparkName].width
 	local far = (long + cut) / long
 	self.spark:SetWidth(long + cut)
 	if self.flip then
@@ -298,7 +307,7 @@ end
 
 function Style.Meter(parent, how)
 	local meter = Mixin(CreateFrame("StatusBar", nil, parent), Meter)
-	meter.flip, meter.masks, meter.emptied, meter.slants = how.flip or false, {}, {}, {}
+	meter.flip, meter.masks, meter.emptied, meter.slants, meter.sparkName = how.flip or false, {}, {}, {}, how.spark or "spark"
 	local near, far = meter.flip and "RIGHT" or "LEFT", meter.flip and "LEFT" or "RIGHT"
 	local level = meter:GetFrameLevel()
 	local drawn = {}
@@ -377,9 +386,10 @@ function Style.Meter(parent, how)
 	local lit = CreateFrame("Frame", nil, clip)
 	lit:SetAllPoints(meter)
 	lit:SetFrameLevel(level + 4)
-	meter.spark = Draw(lit, "ARTWORK", "spark")
+	meter.spark = Draw(lit, "ARTWORK", meter.sparkName)
 	meter.spark:SetBlendMode("ADD")
-	local out = Look.spark.width - Look.spark.before
+	local light = Look.spark[meter.sparkName]
+	local out = light.width - light.before
 	meter.spark:SetPoint("TOP" .. far, filled, "TOP" .. far, meter.flip and -out or out, 0)
 	meter.spark:SetPoint("BOTTOM" .. far, filled, "BOTTOM" .. far, meter.flip and -out or out, 0)
 	meter.spark:SetAlpha(0)
@@ -389,7 +399,7 @@ function Style.Meter(parent, how)
 	meter.over:SetAllPoints(meter)
 	meter.over:SetFrameLevel(level + 5)
 	if how.corners then
-		Style.Sliced(meter.over, "BORDER", "corners", "black")
+		Style.Sliced(meter.over, "BORDER", "corners", "hud")
 	end
 
 	-- A mask is only as wide as its end: beyond it on the bar's side its edge goes on, which hides nothing.
@@ -408,16 +418,16 @@ function Style.Meter(parent, how)
 end
 
 function Style.Tray(parent, around, picture)
-	local tray = Style.Sliced(parent, "BACKGROUND", picture or "panel", "black", -8)
+	local tray = Style.Sliced(parent, "BACKGROUND", picture or "panel", "hud", -8)
 	tray:SetAllPoints(around or parent)
 	return tray
 end
 
--- A round black plate with a number or a mark in it.
+-- A round plate with a number or a mark in it.
 function Style.Circle(parent, size, kind)
 	local circle = CreateFrame(kind or "Frame", nil, parent)
 	circle:SetSize(size, size)
-	circle.back = Style.Texture(circle, "BACKGROUND", "dot", "black")
+	circle.back = Style.Texture(circle, "BACKGROUND", "dot", "hud")
 	circle.back:SetAllPoints()
 	circle.text = Style.Text(circle, "number", "lit", "CENTER")
 	circle.text:SetPoint("CENTER")
@@ -466,20 +476,11 @@ function Style.CropIcon(texture)
 	texture:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 end
 
--- How strong the backgrounds are. At none, a part looks as if its background were turned off.
-function Style.PanelsOn()
-	return UI.Settings.Get("hud", "glass") > 0
-end
-
 UI.RegisterMessage("SETTINGS", function(_, part)
 	if part and part ~= "hud" then
 		return
 	end
 	for region, how in pairs(coloured) do
 		Style.Colour(region, how[1], how[2])
-	end
-	for _, panel in ipairs(panels) do
-		Look.Set(panel.fill, panel.colour, panel.solid or UI.Settings.Get("hud", "glass") / 100)
-		panel.edge:SetAlpha(panel.solid or Style.PanelsOn() and 1 or 0)
 	end
 end)

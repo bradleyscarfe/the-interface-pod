@@ -28,6 +28,7 @@ return function(game)
 		assert(type(alpha) == "number" and alpha >= 0 and alpha <= 1.0001, "not an alpha: " .. tostring(alpha))
 		self._.alpha = alpha
 	end)
+	method("SetShadowColor", function(self, r, g, b, alpha) self._.shadow = alpha > 0 end, "FontString")
 	method("SetBlendMode", function(self, mode) self._.blend = mode end, "Texture")
 	method("SetDesaturated", function(self, on) self._.grey = on end, "Texture")
 	method("SetVertexOffset", function(self, corner, x, y)
@@ -39,15 +40,24 @@ return function(game)
 		table.insert(self._.masks, mask)
 	end, "Texture")
 	method("RemoveMaskTexture", function(self) self._.masks = nil end, "Texture")
+	method("SetGradient", function(self, way, low, high)
+		assert(way == "VERTICAL")
+		self._.gradient = { { low:GetRGB() }, { high:GetRGB() } }
+	end, "Texture")
+	method("SetOrientation", function(self, way) self._.upright = way == "VERTICAL" end, "StatusBar")
 	method("SetReverseFill", function(self, on) self._.reverse = on end, "StatusBar")
 	method("SetCountdownFormatter", function(self, formatter) assert(formatter.points) end, "Cooldown")
 	method("SetSwipeColor", function(self, ...) self._.tint = { ... } end, "Cooldown")
 
-	-- A bar can fill from its right.
+	-- A bar can fill from its right, and up or down.
 	local rect = game.rect
 	local function reversed(o, depth)
 		local bar = o ~= UIParent and o._.fillOf
-		if bar and bar._.reverse then
+		if bar and bar._.upright then
+			local x, y, w, h = reversed(bar, depth)
+			local share = bar:Share()
+			return x, bar._.reverse and y + h * (1 - share) or y, w, h * share
+		elseif bar and bar._.reverse then
 			local x, y, w, h = reversed(bar, depth)
 			local share = bar:Share()
 			return x + w * (1 - share), y, w * share, h
@@ -69,7 +79,7 @@ return function(game)
 	Enum.LuaCurveType.Step = 1
 	Enum.UnitIncomingHealClampMode, Enum.UnitDamageAbsorbClampMode = { MissingHealth = 1 }, { MissingHealth = 1 }
 	Enum.NumericRuleFormatRounding = { Nearest = 0, Up = 1, Down = 2 }
-	Enum.TooltipDataLineType = { QuestObjective = 8 }
+	Enum.TooltipDataLineType = { UnitName = 2, QuestObjective = 8 }
 	AnchorUtil = { FlowDirection = { Left = 1, Right = 2, Up = 3, Down = 4 } }
 	C_CurveUtil.CreateCurve = function()
 		return { points = {}, SetType = noop, AddPoint = function(self, x, y) table.insert(self.points, { x, y }) end, Evaluate = function(self, x)
@@ -89,6 +99,14 @@ return function(game)
 		local unit = game.units[id]
 		return curve:Evaluate((unit.power or 0) / unit.powerMax)
 	end
+	function GetComboPoints() local points = game.combo or 0; return game.secret and hide(points) or points end
+	function UnitGUID(id)
+		local guid = id == "player" and "Player-1" or game.units[id] and game.units[id].guid or "Creature-1"
+		return game.secret and id ~= "player" and hide(guid) or guid
+	end
+	-- A hunter's pet, from 1 (unhappy) to 3 (happy); other pets have no mood.
+	function HasPetUI() return game.units.pet ~= nil, game.units.pet ~= nil and game.units.pet.mood ~= nil end
+	C_PetInfo = { GetPetHappiness = function() if game.units.pet and game.units.pet.mood then return game.units.pet.mood, 100, 0 end end }
 	function CreateUnitHealPredictionCalculator()
 		return { SetIncomingHealClampMode = noop, SetDamageAbsorbClampMode = noop, GetIncomingHeals = function(self) return hide(self.heal) end, GetDamageAbsorbs = function(self) return hide(self.shield) end }
 	end
@@ -99,7 +117,7 @@ return function(game)
 	end
 	C_StringUtil = { CreateNumericRuleFormatter = function() return { SetBreakpoints = function(self, points) self.points = points end } end }
 	C_DurationUtil = { CreateDurationTextBinding = function()
-		return { SetFormatter = noop, SetFontString = function(self, text) self.text = text end, SetDuration = function(self, duration) self.duration = duration end,
+		return { SetFormatter = noop, SetFontString = function(self, text) self.text = text end, SetDuration = function(self, duration) self.duration = assert(duration, "bad argument #1 to 'SetDuration'") end,
 			SetEnabled = function(self, on) self.text:SetText(on and self.duration.text or "") end }
 	end }
 
@@ -168,6 +186,7 @@ return function(game)
 			table.insert(self.order2, key)
 		end
 		function frame:AddItemEnchantment(slot, options) assert(slot and options.initializeFrame) end
+		function frame:SetItemEnchantmentLayout(layout) assert(layout.elementWidth and layout.elementSpacing) end
 		function frame:SetUnit(unit) assert(type(unit) == "string"); if unit ~= self.unit then self.unit = unit; lay() end end
 		function frame:SetAuraGroupEnabled(key, on) assert(self.groups[key], key); self.groups[key].on = on; lay() end
 		function frame:SetAuraGroupMaxFrameCount(key, count) self.groups[key].options.maxFrameCount = count; lay() end
@@ -179,6 +198,8 @@ return function(game)
 		end
 	end
 
+	function tContains(list, item) for _, one in pairs(list) do if one == item then return true end end return false end
+
 	-- Places, groups and quests ----------------------------------------------------------------------------------------
 
 	function GetZonePVPInfo() return "friendly" end
@@ -187,7 +208,7 @@ return function(game)
 	function UnitPosition(id) local unit = game.units[id]; if unit and unit.at and not game.dungeon then return unit.at[1], unit.at[2], 0, 1 end end
 	C_Minimap = { GetViewRadius = function() return 200 end }
 	function GetPlayerFacing() return 1 end
-	game.cvars = { showTimestamps = "%H:%M " }
+	game.cvars = { showTimestamps = "%H:%M ", enableFloatingCombatText = "1", floatingCombatTextCombatDamage_v2 = "0", floatingCombatTextDodgeParryMiss_v2 = "1", floatingCombatTextFloatMode_v2 = "1" }
 	function GetCVar(name) return game.cvars[name] end
 	function SetCVar(name, value) game.cvars[name] = value end
 	function GetCVarBool(name) return game.cvars[name] == "1" end
@@ -195,7 +216,13 @@ return function(game)
 	function IsInRaid() return false end
 	function IsInGroup() return members() > 0 end
 	function GetNumGroupMembers() return members() > 0 and members() + 1 or 0 end
-	C_QuestLog = { UnitIsRelatedToActiveQuest = function(id) return game.units[id].quest ~= nil end }
+	-- { xp = , done = , ready = , header = }: done and ready are two ways the game says that one is finished.
+	game.quests = {}
+	function GetQuestLogRewardXP(id) return game.quests[id].xp end
+	C_QuestLog = { GetNumQuestLogEntries = function() return #game.quests end,
+		GetInfo = function(i) return { questID = game.quests[i].header and 0 or i, isHeader = game.quests[i].header or false, isHidden = false } end,
+		IsComplete = function(id) return game.quests[id].done or false end, ReadyForTurnIn = function(id) return game.quests[id].ready end,
+		UnitIsRelatedToActiveQuest = function(id) return game.units[id].quest ~= nil end }
 	local tip = C_TooltipInfo.GetUnit
 	C_TooltipInfo.GetUnit = function(id)
 		local data = tip(id)
@@ -211,14 +238,95 @@ return function(game)
 
 	-- Totems, and what is on the edge of the map ----------------------------------------------------------------------------
 
+	-- Without a totem there the game may answer nothing at all, as it does for most classes.
 	game.totems = {}
-	function GetTotemInfo(slot) return hide(game.totems[slot] ~= nil) end
-	function GetTotemDuration(slot) return { text = game.totems[slot] or "" } end
+	game.flyout = { { id = 1 }, { id = 2, count = 5 }, { id = 3, noPower = true }, { id = 4 } }
+	function GetTotemInfo(slot) if game.totems[slot] then return hide(true) end end
+	function GetTotemDuration(slot) return game.totems[slot] and { text = game.totems[slot] } end
 	function MultiCastSummonSpellButton_Update() end
 	function MultiCastRecallSpellButton_Update() end
 
 	-- The game's own frames --------------------------------------------------------------------------------------------------
 
+	-- Its tooltips: a box around lines of words, ten away from its edges, with a health bar below. A change of a font shows in them.
+	local lines, calls = {}, {}
+	local font = getmetatable(CreateFont("GameTooltipHeaderText")).__index
+	rawset(font, "GetFont", function(self) return self._.file, self._.size, self._.flags end)
+	rawset(font, "SetFont", function(self, file, size, flags)
+		self._.file, self._.size, self._.flags = file:match("[^\\]+$"), size, flags
+		for _, line in ipairs(lines) do
+			if line.font == self then
+				line._.file, line._.size, line._.flags = self._.file, self._.size, self._.flags
+			end
+		end
+	end)
+	CreateFont("GameTooltipText")
+	CreateFont("GameTooltipTextSmall")
+	GameTooltipHeaderText:SetFont("Fonts\\FRIZQT__.TTF", 14, "")
+	GameTooltipText:SetFont("Fonts\\FRIZQT__.TTF", 12, "")
+	GameTooltipTextSmall:SetFont("Fonts\\FRIZQT__.TTF", 10, "")
+	TooltipDataProcessor = { AddLinePostCall = function(kind, call) calls[kind] = call end }
+
+	function SharedTooltip_SetBackdropStyle(tip, _, embedded) tip.NineSlice:SetShown(not (embedded or tip.IsEmbedded)) end
+	local container = CreateFrame("Frame", "GameTooltipDefaultContainer", UIParent)
+	container:SetSize(250, 150)
+	container:SetPoint("BOTTOMRIGHT", -9, 85)
+	function GameTooltip_SetDefaultAnchor(tip)
+		tip:ClearAllPoints()
+		tip:SetPoint("BOTTOMRIGHT", container)
+	end
+
+	local tips = getmetatable(GameTooltip).__index
+	rawset(tips, "IsForbidden", function(self) return self._.forbidden or false end)
+	rawset(tips, "GetObjectType", function() return "GameTooltip" end)
+	rawset(tips, "GetLeftLine", function(self, i) return self.lines[i] end)
+	-- What the game does to show one: { words, r, g, b, kind = , unitToken = } for each line.
+	local function Say(self, list)
+		for _, line in ipairs(self.lines) do
+			line:SetText("")
+		end
+		local width, height = 0, 10
+		for i, data in ipairs(list) do
+			local line = self.lines[i]
+			if not line then
+				line = self:CreateFontString(nil, "ARTWORK")
+				line.font = i == 1 and GameTooltipHeaderText or GameTooltipText
+				line._.file, line._.size, line._.flags = line.font:GetFont()
+				self.lines[i] = line
+				table.insert(lines, line)
+			end
+			line:SetText(data[1])
+			line:SetTextColor(data[2] or 1, data[3] or 1, data[4] or 1)
+			line:ClearAllPoints()
+			line:SetPoint("TOPLEFT", 10, -height)
+			width, height = math.max(width, line:GetStringWidth()), height + line:GetStringHeight() + 2
+			data.lineIndex = i
+			if calls[data.kind] then
+				calls[data.kind](self, data)
+			end
+		end
+		self:SetSize(width + 20, height + 8)
+		self:Show()
+	end
+	function game.tooltip(name)
+		local tip = _G[name] or game.new("GameTooltip", UIParent, name)
+		tip._.shown, tip._.strata, tip.lines, tip.Say = false, "TOOLTIP", {}, Say
+		tip.NineSlice, tip.StatusBar = CreateFrame("Frame", nil, tip), CreateFrame("StatusBar", nil, tip)
+		tip.NineSlice:SetAllPoints()
+		local box = tip.NineSlice:CreateTexture(nil, "BACKGROUND")
+		box:SetAllPoints()
+		box:SetTexture("Interface\\Buttons\\WHITE8X8")
+		box:SetVertexColor(0.4, 0, 0)
+		tip.StatusBar:SetPoint("TOPLEFT", tip, "BOTTOMLEFT", 2, -1)
+		tip.StatusBar:SetPoint("TOPRIGHT", tip, "BOTTOMRIGHT", -2, -1)
+		tip.StatusBar:SetHeight(8)
+		return tip
+	end
+	game.tooltip("GameTooltip")
+	local compared = game.tooltip("ShoppingTooltip1")
+	compared.CompareHeader = CreateFrame("Frame", nil, compared)
+	compared.CompareHeader.art = compared.CompareHeader:CreateTexture(nil, "BACKGROUND")
+	compared.CompareHeader.GetRegions = function(self) return self.art end
 	GameTooltip.SetUnit = noop
 	RAID_CLASS_COLORS = {}
 	for class, code in pairs({ WARRIOR = "c69b6d", PRIEST = "ffffff", MAGE = "3fc7eb", SHAMAN = "0070dd", ROGUE = "fff468", HUNTER = "aad372" }) do
@@ -296,6 +404,142 @@ return function(game)
 		for i = 1, 12 do
 			local button = piece("Button", "MultiCastActionButton" .. i, bar)
 			button._.shown = i <= 4
+		end
+
+		-- A slot with a flyout opens the one there is; it makes its buttons when it needs them. ------------------------------
+
+		local function picture(owner, name)
+			owner[name] = owner:CreateTexture()
+			owner[name]._.shown = name == "icon"
+			return owner[name]
+		end
+		for _, name in ipairs({ "MainActionBar", "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarRight", "MultiBarLeft", "MultiBar5", "MultiBar6", "MultiBar7" }) do
+			for _, slot in ipairs(_G[name].actionButtons) do
+				picture(slot, "Arrow")
+				picture(slot, "BorderShadow")
+				slot.UpdateArrowShown, slot.UpdateArrowPosition = noop, noop
+				function slot:HasPopup() return self.popup ~= nil end
+				function slot:IsPopupOpen() return self.popup and self.popup.flyoutButton == self or false end
+				function slot:GetPopupDirection() return self.way or "DOWN" end
+				local set = slot.SetAttribute
+				function slot:SetAttribute(key, value)
+					set(self, key, value)
+					if key == "flyoutDirection" then
+						self.way = value
+						self:UpdateArrowPosition()
+					end
+				end
+				-- What a click does.
+				function slot:TogglePopup()
+					if self:IsPopupOpen() then
+						SpellFlyout._.shown = false -- with the game's own rights, so in a fight too
+						SpellFlyout._.scripts.OnHide(SpellFlyout)
+						SpellFlyout.flyoutButton = nil
+					else
+						SpellFlyout:AttachToButton(self)
+					end
+					self:UpdateArrowPosition()
+				end
+			end
+		end
+		local flyout = CreateFrame("Frame", "SpellFlyout", UIParent, "SecureFrameTemplate")
+		flyout._.shown, flyout.buttons, flyout.Background = false, {}, CreateFrame("Frame", nil, flyout)
+		flyout:SetFrameStrata("DIALOG")
+		flyout.Background:SetAllPoints()
+		for _, name in ipairs({ "Start", "End", "HorizontalMiddle", "VerticalMiddle" }) do
+			picture(flyout.Background, name):SetTexture("Interface\\Blizzard")
+		end
+		local PLACE = { UP = { "BOTTOM", "TOP", 0, 1 }, DOWN = { "TOP", "BOTTOM", 0, -1 }, LEFT = { "RIGHT", "LEFT", -1, 0 }, RIGHT = { "LEFT", "RIGHT", 1, 0 } }
+		-- The game does this with its own rights, so in a fight too.
+		function flyout:AttachToButton(slot)
+			local fighting, place, before = game.fighting, PLACE[slot:GetPopupDirection()], nil
+			game.fighting = false
+			self:SetParent(slot)
+			self:ClearAllPoints()
+			self:SetPoint(place[1], slot, place[2], -3 * place[3], -3 * place[4])
+			for i, spell in ipairs(game.flyout) do
+				local button = self.buttons[i]
+				if not button then
+					button = CreateFrame("Button", "SpellFlyoutPopupButton" .. i, self, "SecureActionButtonTemplate")
+					button:SetSize(30, 30)
+					for _, name in ipairs({ "icon", "NormalTexture", "PushedTexture", "HighlightTexture", "CheckedTexture", "Border", "BorderShadow", "NewActionTexture", "SpellHighlightTexture", "Flash" }) do
+						picture(button, name)
+					end
+					button.HighlightTexture._.layer = "HIGHLIGHT"
+					button.IconMask = button:CreateMaskTexture()
+					button.HotKey, button.Name, button.Count = button:CreateFontString(), button:CreateFontString(), button:CreateFontString()
+					button.cooldown, button.UpdateUsable = CreateFrame("Cooldown", nil, button), noop
+					self.buttons[i] = button
+				end
+				button.spellID, button.isActionBar = spell.id, true
+				button.icon:SetTexture("Interface\\Icons\\" .. spell.id)
+				button.Count:SetText(spell.count or "")
+				button:ClearAllPoints()
+				button:SetPoint(place[1], before or self, before and place[2] or place[1], (before and 4 or 9) * place[3], (before and 4 or 9) * place[4])
+				before = button
+			end
+			local long = #game.flyout * 34 + 4
+			self:SetSize(place[3] ~= 0 and long or 38, place[4] ~= 0 and long or 38)
+			self.flyoutButton = slot
+			self:Show()
+			game.fighting = fighting
+		end
+		C_Spell = { IsSpellUsable = function(id)
+			for _, spell in ipairs(game.flyout) do
+				if spell.id == id then
+					return not spell.noPower, spell.noPower or false
+				end
+			end
+		end }
+
+		local errors = CreateFrame("Frame", "UIErrorsFrame", UIParent)
+		errors:RegisterEvent("UI_ERROR_MESSAGE")
+		errors:RegisterEvent("UI_INFO_MESSAGE")
+		errors:SetScript("OnEvent", function(_, event) game.told = event end)
+		CreateFrame("Frame", "CombatText", UIParent)
+
+		-- The totem bar's own, older flyout.
+		local totems = CreateFrame("Frame", "MultiCastFlyoutFrame", bar)
+		totems._.shown, totems.buttons = false, {}
+		picture(totems, "top")
+		picture(totems, "middle")
+		for name, parent in pairs({ MultiCastFlyoutFrameCloseButton = totems, MultiCastFlyoutFrameOpenButton = bar }) do
+			local button = CreateFrame("Button", name, parent)
+			button:SetSize(28, 18)
+			local normal, light = button:CreateTexture(), button:CreateTexture(nil, "HIGHLIGHT")
+			function button:GetNormalTexture() return normal end
+			function button:GetHighlightTexture() return light end
+		end
+		MultiCastFlyoutFrameCloseButton:SetPoint("TOP")
+		MultiCastFlyoutFrameOpenButton._.shown = false
+		function MultiCastFlyoutFrame_ToggleFlyout(self, _, slot)
+			for i = 1, 4 do
+				local button = self.buttons[i] or CreateFrame("Button", "MultiCastFlyoutButton" .. i, self)
+				self.buttons[i] = button
+				button:SetSize(24, 24)
+				button:SetPoint("BOTTOM", 0, 4 + (i - 1) * 26)
+				button.spellId = i == 1 and 0 or i
+				if not button.icon then
+					picture(button, "icon"):SetTexture("Interface\\Icons\\" .. i)
+					local light = button:CreateTexture(nil, "HIGHLIGHT")
+					function button:GetHighlightTexture() return light end
+				end
+			end
+			self:SetSize(32, 4 + 4 * 26 + 18)
+			self:SetPoint("BOTTOM", slot, "TOP")
+			self:Show()
+		end
+
+		-- The box to type in colours itself for the channel.
+		for i = 1, Constants.ChatFrameConstants.MaxChatWindows do
+			local box = _G["ChatFrame" .. i .. "EditBox"]
+			for _, key in ipairs({ "header", "headerSuffix", "languageHeader", "NewcomerHint", "prompt" }) do
+				box[key] = box:CreateFontString()
+				box[key]:SetPoint("LEFT", 15, 0)
+			end
+			box.header:SetText("Say: ")
+			function box:GetChatType() return self.channel or "SAY" end
+			function box:UpdateHeader() self:SetTextColor(0.5, 0.5, 0.5) end
 		end
 
 		GENERAL_CHAT_DOCK = CreateFrame("Frame", "GeneralDockManager", UIParent)

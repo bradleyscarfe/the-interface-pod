@@ -9,7 +9,7 @@ local Settings = UI.Settings
 local PAGES = {
 	{ key = "frames", title = "Frames", icon = "columns", parts = { "player", "target", "targettarget", "focus", "pet", "party", "plates", "auras" } },
 	{ key = "bars", title = "Action bars", icon = "use", parts = { "bars", "barleft", "barright", "smallbar", "sideright", "sideleft", "menu" } },
-	{ key = "map", title = "Map and chat", icon = "map", parts = { "map", "chat", "xp" } },
+	{ key = "map", title = "Map and chat", icon = "map", parts = { "map", "chat", "tooltip", "xp" } },
 }
 local TYPES = { switch = "toggle", slider = "slider", choice = "choice" }
 

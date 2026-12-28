@@ -10,8 +10,8 @@ local _, UI = ...
 local Style, Look, Anim, Parts, Settings = UI.Style, UI.Look, UI.Anim, UI.Parts, UI.Settings
 
 local W = Look.words
-local LEAD = W.line - Look.font.body.size -- between two lines of one message
-local BEFORE = W.time + 2 * W.side + 1 -- where the words start
+local LEAD = W.line - Look.font.chat.size -- between two lines of one message
+local BEFORE = W.time + 2 * W.side + W.divider -- where the words start
 
 local function Clear(texture)
 	if texture and texture.SetTexture then
@@ -59,19 +59,19 @@ end
 -- One window's words ---------------------------------------------------------------------------------------------------
 
 local View = {}
-local awake = false -- whether the panel is behind the words
+local awake = false -- whether the panel is there behind the words, and not on its way in or out
 
 function View:Row(i)
 	local row = self.rows[i]
 	if not row then
-		row = { words = Style.LitText(self.frame, "body"), time = Style.LitText(self.frame, "number", "chatTime"), line = Style.Texture(self.frame, "ARTWORK", "white", "divider") }
+		row = { words = Style.LitText(self.frame, "chat"), time = Style.LitText(self.frame, "count", "chatTime"), line = Style.Texture(self.frame, "ARTWORK", "white", "divider") }
 		row.words:SetWordWrap(true)
 		row.words:SetJustifyV("TOP")
 		row.words:SetSpacing(LEAD)
 		row.time:SetPoint("TOPLEFT", row.words, "TOPLEFT", -BEFORE, -2)
-		row.line:SetWidth(1)
-		row.line:SetPoint("TOPLEFT", row.words, "TOPLEFT", -W.side - 1, LEAD / 2)
-		row.line:SetPoint("BOTTOMLEFT", row.words, "BOTTOMLEFT", -W.side - 1, -LEAD / 2)
+		row.line:SetWidth(W.divider)
+		row.line:SetPoint("TOPLEFT", row.words, "TOPLEFT", -W.side - W.divider, LEAD / 2)
+		row.line:SetPoint("BOTTOMLEFT", row.words, "BOTTOMLEFT", -W.side - W.divider, -LEAD / 2)
 		self.rows[i] = row
 		self:Dress(row)
 	end
@@ -80,8 +80,8 @@ end
 
 -- On the panel the words are plain; straight on the game they have an outline.
 function View:Dress(row)
-	Style.Font(row.words, "body", awake and "" or "OUTLINE")
-	Style.Font(row.time, "number", awake and "" or "OUTLINE")
+	Style.Font(row.words, "chat", not awake)
+	Style.Font(row.time, "count", not awake)
 end
 
 function View:Draw()
@@ -181,11 +181,41 @@ local function DressTab(tab)
 	PaintTab(tab, true)
 end
 
+-- The box to type in: white words, with the channel's colour in the border around it. The game colours it anew with every channel.
+local border
+local function Channel(box)
+	local kind = box:GetChatType()
+	if not kind then
+		return
+	end
+	local c = Look.message[kind]
+	if not c then
+		local info = ChatTypeInfo[kind] or ChatTypeInfo.SAY
+		c = { info.r, info.g, info.b }
+	end
+	border:SetVertexColor(c[1], c[2], c[3])
+	local lit = Look.Colour("lit")
+	for _, text in ipairs({ box, box.header, box.headerSuffix }) do
+		text:SetTextColor(lit[1], lit[2], lit[3])
+	end
+end
+
 local function DressField(box)
 	local name = box:GetName()
 	for _, piece in ipairs({ "Left", "Mid", "Right", "FocusLeft", "FocusMid", "FocusRight" }) do
 		Clear(_G[name .. piece])
 	end
+	-- The same letters as the messages, also for the channel's name and the hints in front of what is typed.
+	Style.Font(box, "chat", false)
+	for _, key in ipairs({ "header", "headerSuffix", "languageHeader", "NewcomerHint", "prompt" }) do
+		Style.Font(box[key], "chat", false)
+		box[key]:SetHeight(W.line)
+	end
+	hooksecurefunc(box, "UpdateHeader", Channel)
+end
+
+local function FadeChat(frame, to, done)
+	Anim.Fade(frame, to, Look.motion[to == 1 and "chatShow" or "chatHide"], done, true)
 end
 
 UI.OnLogin(function()
@@ -200,8 +230,9 @@ UI.OnLogin(function()
 	end
 
 	-- The panel, with the tabs, the scrollbar and "3 new messages" on it, fades as one.
-	local panel = part:Panel(nil, nil, "chatPanel")
-	panel:ClearAllPoints()
+	local panel = CreateFrame("Frame", nil, holder)
+	Style.Tray(panel)
+	part.back = panel
 	panel:SetPoint("TOPLEFT")
 	panel:SetPoint("BOTTOMRIGHT", 0, W.field + W.fieldGap)
 	local top = CreateFrame("Frame", nil, holder)
@@ -212,8 +243,8 @@ UI.OnLogin(function()
 	field:SetPoint("BOTTOMLEFT")
 	field:SetPoint("BOTTOMRIGHT")
 	field:SetHeight(W.field)
-	Style.Sliced(field, "BACKGROUND", "panel", "chatField")
-	Style.Sliced(field, "BORDER", "outline", "mark")
+	Style.Tray(field)
+	border = Style.Sliced(field, "BORDER", "outline", "lit")
 	field:SetAlpha(0)
 
 	local thumb = Style.Texture(top, "ARTWORK", "white", "chatQuiet")
@@ -335,7 +366,7 @@ UI.OnLogin(function()
 		return function()
 			typing = on
 			quietAt = GetTime() + Look.chatQuiet
-			Anim.Fade(field, on and 1 or 0)
+			FadeChat(field, on and 1 or 0)
 		end
 	end
 	for i = 1, Constants.ChatFrameConstants.MaxChatWindows do
@@ -361,6 +392,7 @@ UI.OnLogin(function()
 			end)
 		end
 		frame.editBox:HookScript("OnEditFocusGained", Typing(true))
+		frame.editBox:HookScript("OnEditFocusGained", Channel)
 		frame.editBox:HookScript("OnEditFocusLost", Typing(false))
 	end
 	hooksecurefunc("FCFTab_UpdateColors", PaintTab)
@@ -377,6 +409,7 @@ UI.OnLogin(function()
 
 	function part:Update()
 		self:Size(self:Get("width"), self:Get("height") + W.fieldGap + W.field)
+		panel:SetShown(self:Get("panel"))
 		-- The game can write the time in front of the words; ours stands beside them.
 		if self:Get("time") and GetCVar("showTimestamps") ~= "none" then
 			SetCVar("showTimestamps", "none")
@@ -388,6 +421,15 @@ UI.OnLogin(function()
 		Tabs()
 	end
 
+	-- The words lose their outline once the panel is whole, and have it back before it fades: black on almost black, nobody sees it.
+	local function Awake(on)
+		awake = on
+		for _, view in pairs(views) do
+			for _, row in ipairs(view.rows) do
+				view:Dress(row)
+			end
+		end
+	end
 	local shown
 	C_Timer.NewTicker(0.1, function()
 		local over = holder:IsMouseOver()
@@ -397,14 +439,11 @@ UI.OnLogin(function()
 		local now = UI.editing or GetTime() < quietAt or not Settings.Get("hud", "chatFade")
 		if now ~= shown then
 			shown = now
-			awake = now and part:HasPanel()
-			Anim.Fade(panel, now and 1 or 0)
-			Anim.Fade(top, now and 1 or 0)
-			for _, view in pairs(views) do
-				for _, row in ipairs(view.rows) do
-					view:Dress(row)
-				end
+			if not now then
+				Awake(false)
 			end
+			FadeChat(panel, now and 1 or 0, now and function() Awake(part:Get("panel")) end)
+			FadeChat(top, now and 1 or 0)
 		end
 	end)
 end)

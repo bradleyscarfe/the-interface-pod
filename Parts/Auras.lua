@@ -2,9 +2,10 @@
 Auras: rows of buffs and debuffs. What is on whom can be hidden from addons, so the game fills the icons in itself:
 a "container" is told which buffs to show and how to lay them out, and each icon is built once, by Build.
 
-	UI.Auras.New(parent, "target", { { key = "debuffs", filter = "HARMFUL", max = 16 } }, { base = 24, time = true })
+	UI.Auras.New(parent, "target", { { key = "debuffs", filter = "HARMFUL", max = 16 } }, { base = 24, plate = true })
 
-With options.plate, the icons are those of the target's frame and the nameplates: close together, with the time inside.
+With options.plate, the icons are those of the new design: close together, with the time inside unless options.time is false.
+Without it they are those of the party's frames.
 
 The icons are drawn at options.base, the size the design gives, and the whole container is scaled when the player
 chose another size: an icon can't be changed once the game has it.
@@ -39,11 +40,11 @@ function Auras.ShortTime()
 	return short
 end
 
--- For the new design. The edge is a black plate for a buff, and in its type's colour for a debuff.
+-- For the new design. The edge is a dark plate for a buff, and in its type's colour for a debuff.
 local function BuildPlate(options, harmful)
 	return function(button)
 		button:SetSize(options.base, options.base)
-		local edge = Style.Sliced(button, "BACKGROUND", "small", not harmful and "black" or nil)
+		local edge = Style.Sliced(button, "BACKGROUND", "small", not harmful and "hud" or nil)
 		if harmful then
 			button:AddDispelTypeTexture(edge, { showAlways = true, style = Enum.CustomAuraButtonDispelTypeTextureStyle.PreserveAsset, customDispelColorMap = DispelColours() })
 		end
@@ -55,9 +56,14 @@ local function BuildPlate(options, harmful)
 		local count = Style.LitText(button, "number", "lit", "RIGHT")
 		count:SetPoint("TOPRIGHT", -1, -1)
 		button:SetApplicationCount(count)
-		local time = Style.LitText(button, "number", "lit", "CENTER")
-		time:SetPoint("BOTTOM", 0, 1)
-		button:SetDurationText(time, { textFormatter = Auras.ShortTime() })
+		if options.time ~= false then
+			local time = Style.LitText(button, "number", "lit", "CENTER")
+			time:SetPoint("BOTTOM", 0, 1)
+			button:SetDurationText(time, { textFormatter = Auras.ShortTime() })
+		end
+		if options.cancel and not harmful then
+			button:SetCancelAuraButtons("RightButtonUp")
+		end
 	end
 end
 
@@ -96,14 +102,6 @@ local function Build(options, harmful)
 		local count = Style.LitText(words, "number", "lit", "RIGHT")
 		count:SetPoint("BOTTOMRIGHT", -1, 2)
 		button:SetApplicationCount(count)
-		if options.time then
-			local time = Style.LitText(words, "number", "lit", "CENTER")
-			time:SetPoint("TOP", button, "BOTTOM", 0, -2)
-			button:SetDurationText(time)
-		end
-		if options.cancel then
-			button:SetCancelAuraButtons("RightButtonUp")
-		end
 
 		local appear = button:CreateAnimationGroup()
 		local fade = appear:CreateAnimation("Alpha")
@@ -144,18 +142,18 @@ function Row:Place(point, to, toPoint, x, y)
 end
 
 function Auras.New(parent, unit, groups, options)
-	local row = Mixin({ base = options.base, gap = options.gap or Look.aura.gap }, Row)
+	local size, gap = options.base, options.gap
+	local row = Mixin({ base = size, gap = gap }, Row)
 	row.frame = CreateFrame("AuraContainer", nil, parent, "CustomAuraContainerTemplate")
-	local size, gap = options.base, options.gap or Look.aura.gap
-	local line = options.plate and gap or Look.aura.line + (options.time and Look.aura.time or 0)
 	for i, group in ipairs(groups) do
 		row.frame:AddAuraGroup(group.key, group.filter, {
 			maxFrameCount = group.max,
 			initializeFrame = Build(options, group.filter:find("HARMFUL") ~= nil),
-			layout = { elementSpacing = gap, lineSpacing = line, groupLineSpacing = line, forceNewLine = i > 1, elementWidth = size, elementHeight = size, layoutIndex = i },
+			layout = { elementSpacing = gap, lineSpacing = gap, groupLineSpacing = options.split or gap, forceNewLine = i > 1, elementWidth = size, elementHeight = size, layoutIndex = i },
 		})
 	end
-	if options.enchants then
+	if options.enchants then -- on a weapon; they come first
+		row.frame:SetItemEnchantmentLayout({ elementSpacing = gap, lineSpacing = gap, elementWidth = size, elementHeight = size })
 		for _, slot in ipairs({ AuraContainerItemEnchantmentSlot.MainHand, AuraContainerItemEnchantmentSlot.OffHand }) do
 			row.frame:AddItemEnchantment(slot, { initializeFrame = Build(options, false) })
 		end
@@ -203,33 +201,27 @@ function Auras.AttachMember(member)
 	end
 end
 
---[[ Yours: rows of buffs with room kept for all of them, and one row of debuffs below that never moves. Each is there
-	twice, with and without the time below the icons. ]]
+--[[ Yours: beside the map, the first icon next to it and the others away from it. The debuffs have their own row below the
+	last one of buffs. All of it is there twice, with and without the time left. ]]
 UI.OnLogin(function()
 	local part = Parts.New("auras")
-	local BUFFS, DEBUFFS = { { key = "buffs", filter = "HELPFUL", max = 12 } }, { { key = "debuffs", filter = "HARMFUL", max = 6 } }
+	local look = Look.aura
 	local sets = {}
 	for _, time in ipairs({ true, false }) do
-		sets[time] = {
-			buffs = Auras.New(part.holder, "player", BUFFS, { base = 40, time = time, cancel = true, enchants = true }),
-			debuffs = Auras.New(part.holder, "player", DEBUFFS, { base = 40, time = time }),
-		}
+		sets[time] = Auras.New(part.holder, "player", { { key = "buffs", filter = "HELPFUL", max = 40 }, { key = "debuffs", filter = "HARMFUL", max = 40 } },
+			{ base = look.icon, gap = look.gap, split = look.split, plate = true, time = time, cancel = true, enchants = true, from = "TOPRIGHT" })
+		sets[time]:Place("TOPRIGHT", part.holder, "TOPRIGHT", 0, 0)
 	end
 	function part:Update()
-		local size, perRow, rows, time = self:Get("icon"), self:Get("perRow"), self:Get("rows"), self:Get("time") == true
-		local scale = size / 40
-		local down = (40 + (time and Look.aura.time or 0) + Look.aura.line) * scale -- from one row to the next
-		for timed, set in pairs(sets) do
-			for key, row in pairs(set) do
-				row:SetIcons(size, perRow)
-				row.frame:SetAuraGroupMaxFrameCount(key, key == "buffs" and perRow * rows or perRow)
-				row:Enable(key, self:Get(key))
-				row.frame:SetShown(timed == time and self:IsOn())
-			end
-			set.buffs:Place("TOPLEFT", self.holder, "TOPLEFT", 0, 0)
-			set.debuffs:Place("TOPLEFT", self.holder, "TOPLEFT", 0, self:Get("buffs") and -rows * down or 0)
+		local size, perRow = self:Get("icon"), self:Get("perRow")
+		for time, row in pairs(sets) do
+			row:SetIcons(size, perRow)
+			row:Enable("buffs", self:Get("buffs"))
+			row:Enable("debuffs", self:Get("debuffs"))
+			row.frame:SetShown(time == self:Get("time") and self:IsOn())
 		end
-		self:Size((perRow * (40 + Look.aura.gap) - Look.aura.gap) * scale, ((self:Get("buffs") and rows or 0) + (self:Get("debuffs") and 1 or 0)) * down)
+		-- The game keeps the number of rows to itself; this is the room of two with buffs and one with debuffs.
+		self:Size((perRow * (look.icon + look.gap) - look.gap) * size / look.icon, (3 * look.icon + look.gap + look.split) * size / look.icon)
 	end
 	Parts.PutAway(BuffFrame)
 	Parts.PutAway(DebuffFrame)

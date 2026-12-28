@@ -3,7 +3,7 @@ Parts: the pieces of the HUD that have a place on the screen. Each is an empty f
 drawn in: Parts puts it where the player wants it, sizes it, and fades it by its "Show" rule.
 
 	local part = UI.Parts.New("target")     -- part.holder is the frame to build in
-	part:Panel()                            -- its see-through background
+	part:Panel()                            -- its background
 	part:Size(256, 60)                      -- how big it is, before its scale
 	part.fades = { someGameFrame }          -- other frames that fade with it (the game's own bars)
 	part.hoverFrames = { someFrame }        -- where else the mouse shows it
@@ -34,13 +34,13 @@ function Parts.New(key)
 end
 
 -- The part's background: behind the holder, or behind a frame in it. Shown by its "Background" setting.
-function Part:Panel(parent, around, colour)
-	self.panel = UI.Style.Panel(parent or self.holder, around, colour)
+function Part:Panel(parent, around)
+	self.panel = UI.Style.Panel(parent or self.holder, around)
 	return self.panel
 end
 
 function Part:HasPanel()
-	return self:Get("panel") == true and UI.Style.PanelsOn()
+	return self:Get("panel") == true
 end
 
 function Part:Get(key)

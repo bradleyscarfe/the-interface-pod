@@ -18,10 +18,14 @@ Parts\Cast.lua
 Parts\Auras.lua
 Parts\Frames.lua
 Parts\Bars.lua
+Parts\Flyouts.lua
 Parts\Plates.lua
 Parts\Map.lua
 Parts\Chat.lua
 Parts\Experience.lua
 Parts\Menu.lua
+Parts\Tooltip.lua
+Parts\Errors.lua
+Parts\CombatText.lua
 Edit\EditMode.lua
 Options.lua

@@ -1,6 +1,6 @@
 --[[
 Bars: the action bars, and the pet, stance and totem bars that share one place above them. The buttons stay the game's own, so
-keys, paging, cooldowns and dragging work as always; this places them on black trays and gives them our look. Which bars
+keys, paging, cooldowns and dragging work as always; this places them on dark trays and gives them our look. Which bars
 there are is set in the game's own options (Options > Gameplay > Action Bars).
 
 A button sits in a "container" of the game's. Only the containers are moved and scaled, and only out of a fight.
@@ -49,7 +49,7 @@ end
 -- In the top right corner, and short: "s-1" is S1.
 local function PlaceKey(button)
 	local key = button.HotKey
-	Style.Font(key, "number", "OUTLINE")
+	Style.Font(key, "number", true)
 	key:SetJustifyH("RIGHT")
 	key:ClearAllPoints()
 	key:SetPoint("TOPRIGHT", button, "TOPRIGHT", -1, -2)
@@ -66,6 +66,8 @@ local function Wash(button)
 	local usable, noPower = true, false
 	if button.action and C_ActionBar.HasAction(button.action) then
 		usable, noPower = C_ActionBar.IsUsableAction(button.action)
+	elseif button.isActionBar and button.spellID then -- in a flyout
+		usable, noPower = C_Spell.IsSpellUsable(button.spellID)
 	end
 	local grey = not button.tooFar and not usable and not noPower
 	local colour = button.tooFar and Look.reaction.hostile or not usable and noPower and Look.noPower or grey and Look.unusable or Look.Colour("lit")
@@ -98,7 +100,7 @@ local function DressCooldown(cooldown)
 	hooksecurefunc(cooldown, "SetSwipeColor", Shade)
 	cooldown:SetEdgeTexture("Interface\\Cooldown\\UI-HUD-ActionBar-SecondaryCooldown", 1, 1, 1, 0.6)
 	cooldown:SetDrawEdge(true)
-	Style.Font(cooldown:GetCountdownFontString(), "tiny", "OUTLINE")
+	Style.Font(cooldown:GetCountdownFontString(), "number", true)
 	cooldown:SetCountdownFormatter(UI.Auras.ShortTime())
 end
 
@@ -139,17 +141,19 @@ local function Empty(button, on)
 	button.slot = CreateFrame("Frame", nil, on)
 	button.slot:SetAllPoints(button)
 	button.slot:SetFrameLevel(math.max(0, button:GetFrameLevel() - 1))
-	Style.Texture(button.slot, "BACKGROUND", "white", "black"):SetAllPoints()
-	Style.Texture(button.slot, "BACKGROUND", "white", "slotEmpty", 1):SetAllPoints()
+	Style.Texture(button.slot, "BACKGROUND", "white", "well"):SetAllPoints()
 	Style.Texture(button.slot, "BACKGROUND", "emptySlot", nil, 2):SetAllPoints()
 end
 
-local function Skin(button)
+-- inFlyout: it is one of a flyout's, which are never empty.
+local function Skin(button, inFlyout)
 	if skinned[button] then
 		return
 	end
 	skinned[button] = true
-	Empty(button, button.container or button:GetParent())
+	if not inFlyout then
+		Empty(button, button.container or button:GetParent())
+	end
 	Undress(button)
 	if button.UpdateButtonArt then
 		hooksecurefunc(button, "UpdateButtonArt", Undress)
@@ -165,7 +169,7 @@ local function Skin(button)
 
 	button.sheen = Style.Texture(button, "BORDER", "iconSheen")
 	button.sheen:SetAllPoints()
-	button.corners = Style.Sliced(button, "ARTWORK", "corners", "black", 7)
+	button.corners = Style.Sliced(button, "ARTWORK", "corners", "hud", 7)
 	button.light = Style.Texture(button, "ARTWORK", "white", nil, 3)
 	button.light:SetAllPoints()
 	button.light:SetAlpha(0)
@@ -177,8 +181,10 @@ local function Skin(button)
 			Line(button[name], "proc")
 		end
 	end
-	if button.Border then
-		button.Border:SetAlpha(0)
+	for _, name in ipairs({ "Border", "BorderShadow" }) do
+		if button[name] then
+			button[name]:SetAlpha(0)
+		end
 	end
 	if button.Flash then
 		Cover(button.Flash, "white", "slotHover")
@@ -211,12 +217,12 @@ local function Skin(button)
 		end
 	end
 	if button.Count then
-		Style.Font(button.Count, "number", "OUTLINE")
+		Style.Font(button.Count, "number", true)
 		button.Count:ClearAllPoints()
 		button.Count:SetPoint("BOTTOMRIGHT", -1, 2)
 	end
 	if button.Name then
-		Style.Font(button.Name, "small", "OUTLINE")
+		Style.Font(button.Name, "small", true)
 		button.Name:ClearAllPoints()
 		button.Name:SetPoint("BOTTOMLEFT", 2, 3)
 		button.Name:SetPoint("BOTTOMRIGHT", -2, 3)
@@ -225,6 +231,8 @@ local function Skin(button)
 		hooksecurefunc(button, "UpdateUsable", Wash)
 	end
 end
+
+UI.Bars = { Skin = Skin, Wash = Wash }
 
 -- An empty slot shows its background only when empty slots are on; it still takes a spell that is dragged to it.
 local function Slots(part)
@@ -352,10 +360,11 @@ local function BarPart(key, trays, outerFirst)
 end
 
 --[[ The totem bar is an older kind of the game's: buttons for the slots of each element, and on them the buttons that cast, in
-	pages. Only the slots are placed; the rest hangs on them. A totem that is down has a line and the time it has left. ]]
+	pages. Only the slots are placed; the rest hangs on them. A totem that is down has a line and the time it has left. Every
+	class has these frames, but only shamans use them. ]]
 local function TotemBar()
 	local bar = MultiCastActionBarFrame
-	if not bar then
+	if not bar or select(2, UnitClass("player")) ~= "SHAMAN" then
 		return nil
 	end
 	bar:EnableMouse(false)
@@ -380,7 +389,7 @@ local function TotemBar()
 		down:SetAllPoints(slot)
 		down:SetFrameLevel(slot:GetFrameLevel() + 20)
 		Line(down:CreateTexture(nil, "ARTWORK"))
-		local time = Style.LitText(down, "tiny", "lit", "CENTER")
+		local time = Style.LitText(down, "number", "lit", "CENTER")
 		time:SetPoint("CENTER")
 		down:SetAlpha(0)
 		slot.down = down
@@ -399,13 +408,16 @@ local function TotemBar()
 	end
 	local function Down()
 		for _, slot in ipairs(slots) do
+			-- Without a totem there the game may answer nothing.
 			local id = slot:GetID()
-			local there = false
+			local there, left
 			if id > 0 then
-				there = GetTotemInfo(id)
-				slot.down.left:SetDuration(GetTotemDuration(id))
-				slot.down.left:SetEnabled(true)
+				there, left = (GetTotemInfo(id)), (GetTotemDuration(id))
 			end
+			if left then
+				slot.down.left:SetDuration(left)
+			end
+			slot.down.left:SetEnabled(left ~= nil)
 			slot.down:SetAlphaFromBoolean(type(there) ~= "nil" and there, 1, 0)
 		end
 	end
@@ -417,20 +429,10 @@ local function TotemBar()
 	return bar
 end
 
+-- Each of these starts by itself, so one that fails leaves the others as they should be.
 UI.OnLogin(function()
 	local main = MainActionBar
-	local parts = {
-		BarPart("bars", { { main, MultiBarBottomLeft } }),
-		BarPart("barleft", { { MultiBarBottomRight } }),
-		BarPart("barright", { { MultiBarRight } }),
-		BarPart("sideright", { { MultiBarLeft }, { MultiBar5 } }, true),
-		BarPart("sideleft", { { MultiBar6 }, { MultiBar7 } }, true),
-	}
-	local small = BarPart("smallbar", { { PetActionBar }, { StanceBar }, { TotemBar() } })
-	-- With the mouse on one of them, the action bars and the small bar above them both show.
-	parts[1].hoverFrames, small.hoverFrames = { small.holder }, { parts[1].holder }
-
-	-- The main bar's own art. The bar itself must not catch clicks where it used to be.
+	-- The main bar's own art, with the gryphons at its ends. The bar itself must not catch clicks where it used to be.
 	main:EnableMouse(false)
 	main.BorderArt:SetAlpha(0)
 	main.EndCaps:SetAlpha(0)
@@ -447,7 +449,22 @@ UI.OnLogin(function()
 	end
 	hooksecurefunc(main, "UpdateDividers", NoDividers)
 	NoDividers()
+end)
 
+UI.OnLogin(function() BarPart("bars", { { MainActionBar, MultiBarBottomLeft } }) end)
+UI.OnLogin(function() BarPart("barleft", { { MultiBarBottomRight } }) end)
+UI.OnLogin(function() BarPart("barright", { { MultiBarRight } }) end)
+UI.OnLogin(function() BarPart("sideright", { { MultiBarLeft }, { MultiBar5 } }, true) end)
+UI.OnLogin(function() BarPart("sideleft", { { MultiBar6 }, { MultiBar7 } }, true) end)
+UI.OnLogin(function()
+	local small, large = BarPart("smallbar", { { PetActionBar }, { StanceBar }, { TotemBar() } }), Parts.all.bars
+	-- With the mouse on one of them, the action bars and the small bar above them both show.
+	if large then
+		large.hoverFrames, small.hoverFrames = { small.holder }, { large.holder }
+	end
+end)
+
+UI.OnLogin(function()
 	hooksecurefunc("ActionButton_UpdateRangeIndicator", function(button, checks, inRange)
 		if skinned[button] and button.HotKey then
 			button.tooFar = checks and not inRange or false
@@ -466,8 +483,10 @@ UI.OnLogin(function()
 	end)
 
 	local function AllSlots()
-		for _, part in ipairs(parts) do
-			Slots(part)
+		for _, key in ipairs({ "bars", "barleft", "barright", "sideright", "sideleft" }) do
+			if Parts.all[key] then
+				Slots(Parts.all[key])
+			end
 		end
 	end
 	UI.RegisterEvent("ACTIONBAR_SLOT_CHANGED", AllSlots)

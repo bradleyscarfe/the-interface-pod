@@ -66,11 +66,19 @@ for n, o in ipairs(game.made) do
 					item.masks = item.masks or {}
 					item.masks[i] = { box = box(mask), file = game.file(mask._.picture) .. ".tga", ends = mask._.wrap ~= "CLAMP" }
 				end
-				item.lean = s.offsets and s.offsets[2] and s.offsets[2][1] * pixel * game.scaleOf(o)
+				item.gradient = s.gradient
+				if s.offsets and s.offsets[3] then
+					item.lean = {}
+					for corner = 1, 4 do
+						item.lean[corner] = s.offsets[corner][1] * pixel * game.scaleOf(o)
+					end
+				end
+				item.lean = item.lean or s.offsets and s.offsets[2] and s.offsets[2][1] * pixel * game.scaleOf(o)
 				list[#list + 1] = item
 			elseif s.kind == "FontString" or s.kind == "EditBox" then
 				if s.words and s.words ~= "" and s.file then
-					item.lines, item.font, item.size, item.outline = s.kind == "EditBox" and { s.words } or o:Lines(), s.file, s.size, s.flags == "OUTLINE"
+					item.lines, item.font, item.size, item.outline = s.kind == "EditBox" and { s.words } or o:Lines(), s.file, s.size, (s.flags or ""):find("OUTLINE") ~= nil
+					item.shadow = s.shadow
 					item.justify, item.top, item.spacing, item.cut = s.justify or (s.kind == "EditBox" and "LEFT" or "CENTER"), s.upright == "TOP", s.spacing or 0, s.w and s.w > 0 or false
 					list[#list + 1] = item
 				end

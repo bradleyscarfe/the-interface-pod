@@ -59,8 +59,7 @@ function Plate:Friend()
 	local unit = self.unit
 	local name = UnitName(unit)
 	if UnitIsPlayer(unit) then
-		local _, class = UnitClass(unit)
-		local colour = type(class) ~= "nil" and C_ClassColor.GetClassColor(class)
+		local colour = UI.Units.ClassColour(unit)
 		if colour then
 			self.friend:SetTextColor(colour:GetRGB())
 		end

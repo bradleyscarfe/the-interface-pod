@@ -65,12 +65,13 @@ function Style.Pill(parent, layer, colour, height)
 	return texture
 end
 
-function Style.Panel(parent, around)
+-- In the panels' colours, unless others are named.
+function Style.Panel(parent, around, colour, edge)
 	local panel = CreateFrame("Frame", nil, parent)
 	panel:SetFrameLevel(parent:GetFrameLevel())
 	panel:SetAllPoints(around or parent)
-	Style.Sliced(panel, "BACKGROUND", "panel", "surface", -8)
-	Style.Sliced(panel, "BACKGROUND", "edge", "edge", -7)
+	Style.Sliced(panel, "BACKGROUND", "panel", colour or "surface", -8)
+	Style.Sliced(panel, "BACKGROUND", "edge", edge or "edge", -7)
 	return panel
 end
 

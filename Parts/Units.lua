@@ -53,6 +53,12 @@ function Units.WriteHealth(text, unit, mode)
 	end
 end
 
+-- A player's class colour for their name, or nil while the game doesn't know the class. It can be a hidden one.
+function Units.ClassColour(unit)
+	local _, class = UnitClass(unit)
+	return type(class) ~= "nil" and C_ClassColor.GetClassColor(class) or nil
+end
+
 -- The health bar's colour as three numbers, which can be hidden ones.
 function Units.HealthColour(unit, byClass)
 	local c

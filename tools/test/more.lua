@@ -79,7 +79,7 @@ return function(game)
 	Enum.LuaCurveType.Step = 1
 	Enum.UnitIncomingHealClampMode, Enum.UnitDamageAbsorbClampMode = { MissingHealth = 1 }, { MissingHealth = 1 }
 	Enum.NumericRuleFormatRounding = { Nearest = 0, Up = 1, Down = 2 }
-	Enum.TooltipDataLineType = { QuestObjective = 8 }
+	Enum.TooltipDataLineType = { UnitName = 2, QuestObjective = 8 }
 	AnchorUtil = { FlowDirection = { Left = 1, Right = 2, Up = 3, Down = 4 } }
 	C_CurveUtil.CreateCurve = function()
 		return { points = {}, SetType = noop, AddPoint = function(self, x, y) table.insert(self.points, { x, y }) end, Evaluate = function(self, x)
@@ -242,6 +242,85 @@ return function(game)
 
 	-- The game's own frames --------------------------------------------------------------------------------------------------
 
+	-- Its tooltips: a box around lines of words, ten away from its edges, with a health bar below. A change of a font shows in them.
+	local lines, calls = {}, {}
+	local font = getmetatable(CreateFont("GameTooltipHeaderText")).__index
+	rawset(font, "GetFont", function(self) return self._.file, self._.size, self._.flags end)
+	rawset(font, "SetFont", function(self, file, size, flags)
+		self._.file, self._.size, self._.flags = file:match("[^\\]+$"), size, flags
+		for _, line in ipairs(lines) do
+			if line.font == self then
+				line._.file, line._.size, line._.flags = self._.file, self._.size, self._.flags
+			end
+		end
+	end)
+	CreateFont("GameTooltipText")
+	CreateFont("GameTooltipTextSmall")
+	GameTooltipHeaderText:SetFont("Fonts\\FRIZQT__.TTF", 14, "")
+	GameTooltipText:SetFont("Fonts\\FRIZQT__.TTF", 12, "")
+	GameTooltipTextSmall:SetFont("Fonts\\FRIZQT__.TTF", 10, "")
+	TooltipDataProcessor = { AddLinePostCall = function(kind, call) calls[kind] = call end }
+
+	function SharedTooltip_SetBackdropStyle(tip, _, embedded) tip.NineSlice:SetShown(not (embedded or tip.IsEmbedded)) end
+	local container = CreateFrame("Frame", "GameTooltipDefaultContainer", UIParent)
+	container:SetSize(250, 150)
+	container:SetPoint("BOTTOMRIGHT", -9, 85)
+	function GameTooltip_SetDefaultAnchor(tip)
+		tip:ClearAllPoints()
+		tip:SetPoint("BOTTOMRIGHT", container)
+	end
+
+	local tips = getmetatable(GameTooltip).__index
+	rawset(tips, "IsForbidden", function(self) return self._.forbidden or false end)
+	rawset(tips, "GetObjectType", function() return "GameTooltip" end)
+	rawset(tips, "GetLeftLine", function(self, i) return self.lines[i] end)
+	-- What the game does to show one: { words, r, g, b, kind = , unitToken = } for each line.
+	local function Say(self, list)
+		for _, line in ipairs(self.lines) do
+			line:SetText("")
+		end
+		local width, height = 0, 10
+		for i, data in ipairs(list) do
+			local line = self.lines[i]
+			if not line then
+				line = self:CreateFontString(nil, "ARTWORK")
+				line.font = i == 1 and GameTooltipHeaderText or GameTooltipText
+				line._.file, line._.size, line._.flags = line.font:GetFont()
+				self.lines[i] = line
+				table.insert(lines, line)
+			end
+			line:SetText(data[1])
+			line:SetTextColor(data[2] or 1, data[3] or 1, data[4] or 1)
+			line:ClearAllPoints()
+			line:SetPoint("TOPLEFT", 10, -height)
+			width, height = math.max(width, line:GetStringWidth()), height + line:GetStringHeight() + 2
+			data.lineIndex = i
+			if calls[data.kind] then
+				calls[data.kind](self, data)
+			end
+		end
+		self:SetSize(width + 20, height + 8)
+		self:Show()
+	end
+	function game.tooltip(name)
+		local tip = _G[name] or game.new("GameTooltip", UIParent, name)
+		tip._.shown, tip._.strata, tip.lines, tip.Say = false, "TOOLTIP", {}, Say
+		tip.NineSlice, tip.StatusBar = CreateFrame("Frame", nil, tip), CreateFrame("StatusBar", nil, tip)
+		tip.NineSlice:SetAllPoints()
+		local box = tip.NineSlice:CreateTexture(nil, "BACKGROUND")
+		box:SetAllPoints()
+		box:SetTexture("Interface\\Buttons\\WHITE8X8")
+		box:SetVertexColor(0.4, 0, 0)
+		tip.StatusBar:SetPoint("TOPLEFT", tip, "BOTTOMLEFT", 2, -1)
+		tip.StatusBar:SetPoint("TOPRIGHT", tip, "BOTTOMRIGHT", -2, -1)
+		tip.StatusBar:SetHeight(8)
+		return tip
+	end
+	game.tooltip("GameTooltip")
+	local compared = game.tooltip("ShoppingTooltip1")
+	compared.CompareHeader = CreateFrame("Frame", nil, compared)
+	compared.CompareHeader.art = compared.CompareHeader:CreateTexture(nil, "BACKGROUND")
+	compared.CompareHeader.GetRegions = function(self) return self.art end
 	GameTooltip.SetUnit = noop
 	RAID_CLASS_COLORS = {}
 	for class, code in pairs({ WARRIOR = "c69b6d", PRIEST = "ffffff", MAGE = "3fc7eb", SHAMAN = "0070dd", ROGUE = "fff468", HUNTER = "aad372" }) do

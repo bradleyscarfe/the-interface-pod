@@ -24,6 +24,7 @@ Parts\Map.lua
 Parts\Chat.lua
 Parts\Experience.lua
 Parts\Menu.lua
+Parts\Tooltip.lua
 Parts\Errors.lua
 Parts\CombatText.lua
 Edit\EditMode.lua

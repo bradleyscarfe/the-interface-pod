@@ -2,7 +2,7 @@
 What preview.py paints: the HUD as on the page "Together" of its design.
 
 "fight": you, a target and three nameplates, both casting; "fight:3": the same as a rogue with so many combo points; "rest": nothing going on; "bars": every action bar, and "flyout": the same with a flyout open; "flyout:<bar>" on another bar than the main one;
-"chat": the mouse on the chat and
+"tooltip": two of the game's tooltips; "chat": the mouse on the chat and
 something being typed; "scrolled": the chat scrolled back; "edit" and "edit:<part>": move mode, on a part's page.
 ]]
 return function(game, scene)
@@ -90,6 +90,13 @@ return function(game, scene)
 				MultiCastFlyoutFrame_ToggleFlyout(MultiCastFlyoutFrame, "slot", MultiCastSlotButton2)
 			end
 		end
+	elseif scene == "tooltip" then
+		units.mouseover = { name = "Morrag", player = true, class = "WARRIOR" }
+		GameTooltip_SetDefaultAnchor(GameTooltip)
+		GameTooltip:Say({ { "Morrag", 0, 1, 0, kind = Enum.TooltipDataLineType.UnitName, unitToken = "mouseover" }, { "Orgrimmar Guard" }, { "Level 52 Orc Warrior" }, { "Horde" } })
+		ShoppingTooltip1:SetPoint("BOTTOMRIGHT", GameTooltip, "BOTTOMLEFT", -4, 0)
+		ShoppingTooltip1:Say({ { "Blackstone Ring", 0, 0.44, 0.87 }, { "Item Level 52", 1, 0.82, 0 }, { "Binds when picked up" }, { "Unique" }, { "Finger" }, { "+6 Stamina" }, { "Requires Level 47" },
+			{ "Equip: Improves your chance to hit by 1%.", 0, 1, 0 }, { "Equip: +20 Attack Power.", 0, 1, 0 } })
 	elseif scene == "chat" then
 		game.over = UI.Parts.all.chat.holder
 		ChatFrame1EditBox._.shown = true

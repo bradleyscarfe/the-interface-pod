@@ -73,6 +73,7 @@ Settings.PARTS = {
 		slider("size", "Map size", 256, 160, 400, 4), switch("zone", "Area name", true), switch("clock", "Clock", true), switch("group", "Group in class colours", true) } },
 	{ key = "chat", name = "Chat", on = true, pixels = true, point = "BOTTOMLEFT", x = 24, y = 24, options = {
 		slider("width", "Width", 480, 280, 900, 10), slider("height", "Height", 228, 120, 600, 4), switch("time", "Times", true), PANEL } },
+	{ key = "tooltip", name = "Tooltip", on = true, pixels = true, point = "BOTTOMRIGHT", x = -24, y = 24, options = { switch("classColour", "Players in class colours", true) } },
 	{ key = "xp", name = "Experience", on = true, fixed = true, options = { slider("height", "Height", 4, 2, 16), switch("text", "Text", true) } },
 	{ key = "menu", name = "Menu and bag buttons", on = false, fixed = true, options = { show(HOVER), PANEL } },
 }

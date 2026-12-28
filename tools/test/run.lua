@@ -345,6 +345,62 @@ do
 	check(not say("UI_ERROR_MESSAGE"), "a macro brings the red messages back")
 end
 
+-- The game's tooltip: at the bottom right in our look, without its health bar, and players in their class's colour.
+do
+	local tip = GameTooltip
+	local function say(unit)
+		GameTooltip_SetDefaultAnchor(tip)
+		tip:Say({ { "Morrag", 0, 1, 0, kind = Enum.TooltipDataLineType.UnitName, unitToken = unit }, { "Level 52 Orc Warrior" } })
+		return tip.lines[1]._.tint
+	end
+	game.units.friend, game.units.beast = { name = "Morrag", class = "WARRIOR", player = true }, { name = "Boar" }
+	local class = C_ClassColor.GetClassColor("WARRIOR")
+	check(say("friend")[1] == class.r, "a player's name isn't in the colour of their class")
+	check(tip.lines[2]._.tint[1] == 1 and say("beast")[2] == 1 and say(game.hide("friend"))[2] == 1 and say()[2] == 1, "a colour was changed that isn't a player's name")
+	local left, top, width, height = pixels(tip)
+	check(near(left + width, 3440 - 24) and near(top + height, 1440 - 24), "the tooltip isn't at the bottom right")
+	local line = tip.lines[2]
+	check(line._.file == "Roboto-Regular.ttf" and near(select(4, pixels(line)), 14) and tip.lines[1]._.file == "Roboto-Medium.ttf", "the tooltip's words aren't ours")
+	check(tip.NineSlice:GetAlpha() == 0 and tip.StatusBar:GetAlpha() == 0, "the game's box or its health bar shows")
+
+	local function panels(frame)
+		local count = 0
+		for _, o in ipairs(game.made) do
+			if o._.parent and o._.parent._.parent == frame and tostring(o._.picture):find("Panel") and o:IsVisible() then
+				count = count + 1
+			end
+		end
+		return count
+	end
+	check(panels(tip) == 1, "the tooltip has no panel")
+	SharedTooltip_SetBackdropStyle(tip, nil, true)
+	check(panels(tip) == 0, "a tooltip inside another has a panel of its own")
+	SharedTooltip_SetBackdropStyle(tip)
+	SharedTooltip_SetBackdropStyle(tip)
+	check(panels(tip) == 1, "the panel doesn't come back, or comes twice")
+	local late, closed = game.tooltip("LateTooltip"), game.tooltip("ClosedTooltip")
+	closed._.forbidden = true
+	SharedTooltip_SetBackdropStyle(late)
+	SharedTooltip_SetBackdropStyle(closed)
+	check(late.NineSlice:GetAlpha() == 0 and closed.NineSlice:GetAlpha() == 1, "one that comes later has the game's look, or a closed one was touched")
+	ShoppingTooltip1:Show()
+	check(ShoppingTooltip1.CompareHeader.art:GetAlpha() == 0 and panels(ShoppingTooltip1.CompareHeader) == 1, "the heading of a compared item isn't ours")
+
+	S.Set("tooltip", "classColour", false)
+	check(say("friend")[2] == 1, "the class colours can't be turned off")
+	S.Place("tooltip", "TOPLEFT", 40, -40)
+	say("friend")
+	local x, y = pixels(tip)
+	check(near(x, 40) and near(y, 40), "the tooltip doesn't follow its place")
+	S.Set("tooltip", "on", false)
+	say("friend")
+	check(line._.file == "FRIZQT__.TTF" and line._.size == 12 and tip.NineSlice:GetAlpha() == 1 and tip.StatusBar:GetAlpha() == 1 and panels(tip) == 0 and tip:GetScale() == 1
+		and tip._.points.BOTTOMRIGHT[1] == GameTooltipDefaultContainer, "the game's own tooltip doesn't come back")
+	S.Reset("tooltip")
+	tip:Hide()
+	ShoppingTooltip1:Hide()
+end
+
 -- No combat text scrolls, and the game's settings for it are kept for whoever wants it back.
 do
 	local cvars = game.cvars

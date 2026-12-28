@@ -68,6 +68,7 @@ local shared = {
 	black = hex("000000"), quietKey = hex("a8a8a8"), slotHover = hex("ffffff", 0.18), slotEmpty = hex("121212"), healing = hex("ffffff", 0.34),
 	proc = hex("ffd23f"), quest = hex("ffd23f"), picked = hex("89cff0"), rankGold = hex("d9a441"), rankSilver = hex("c9ced6"), mark = hex("d6b380"),
 	chatQuiet = hex("b7c3cf"), chatTime = hex("a9b2bd"), npc = hex("6fdc6a"), divider = hex("5f646a"), uneasy = hex("f2c14e"), unhappy = hex("f0604d"),
+	tip = hex(ThePod.Config.themes.dark.surface), tipEdge = hex(ThePod.Config.themes.dark.onSurface, 0.12),
 	shade = hex("000000", 0.35), silver = hex("c7c7cf"), danger = hex("ea716c"), attacker = hex("ff8f8a"), gained = hex("cdb6f0"),
 }
 

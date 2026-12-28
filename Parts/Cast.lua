@@ -1,7 +1,7 @@
 --[[
 Cast: a bar for a spell being cast. The player's and the target's frames, the nameplates and the focus use the same one.
 
-	local bar = UI.Cast.New(parent, { corner = "panel", flip = true })   -- black around it, slanting light on its end
+	local bar = UI.Cast.New(parent, { corner = "panel", flip = true })   -- dark around it, slanting light on its end
 	bar:Layout(width, height, border, pad)        -- the size of the bar itself; the border goes around it
 	local strip = UI.Cast.New(parent)             -- or only a thin strip, as the focus has
 	bar:SetUnit("nameplate3")                     -- or nil, to stop watching

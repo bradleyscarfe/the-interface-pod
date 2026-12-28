@@ -421,7 +421,7 @@ UI.OnLogin(function()
 		Tabs()
 	end
 
-	-- The words lose their outline once the panel is whole, and have it back before it fades: black on black, nobody sees it.
+	-- The words lose their outline once the panel is whole, and have it back before it fades: black on almost black, nobody sees it.
 	local function Awake(on)
 		awake = on
 		for _, view in pairs(views) do

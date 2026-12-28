@@ -181,7 +181,7 @@ function Unit:PlaceCircles()
 	end
 end
 
--- Someone offline is dimmed. The black behind it all stays as it is.
+-- Someone offline is dimmed. The background stays as it is.
 function Unit:Dim(alpha)
 	for _, piece in ipairs({ self.health, self.power, self.portrait, self.name, self.ring }) do
 		piece:SetAlpha(alpha)
@@ -276,9 +276,9 @@ local function NewPoints(content)
 	over:SetFrameLevel(bar:GetFrameLevel() + 3)
 	points.gaps = {}
 	for i = 1, COMBO_MAX - 1 do
-		points.gaps[i] = Style.Texture(over, "ARTWORK", "gap", "black")
+		points.gaps[i] = Style.Texture(over, "ARTWORK", "gap", "hud")
 	end
-	Style.Sliced(over, "BORDER", "corners", "black")
+	Style.Sliced(over, "BORDER", "corners", "hud")
 
 	-- The cast bar stands below this one: under the frame without points, and under the points with them.
 	points.low = Gate(content, 1)
@@ -389,7 +389,7 @@ function Unit:Layout()
 		end
 	end
 
-	-- The black behind the bars, and its slanted end.
+	-- The background of the bars, and its slanted end.
 	local endWidth = Style.EndWidth(f.body, bodyHeight)
 	self.body:SetSize(width - bodyX - endWidth, bodyHeight)
 	self:At(self.body, bodyX, bodyY)
@@ -464,8 +464,8 @@ local function New(part, sample, has)
 	frame.content = content
 	local level = content:GetFrameLevel()
 
-	frame.body = Style.Texture(content, "BACKGROUND", "white", "black")
-	frame.bodyEnd = Style.End(content, "BACKGROUND", look.body, "black", flip)
+	frame.body = Style.Texture(content, "BACKGROUND", "white", "hud")
+	frame.bodyEnd = Style.End(content, "BACKGROUND", look.body, "hud", flip)
 	frame.health = Style.Meter(content, { flip = flip, far = look.thick, spark = look.spark, extra = true })
 	frame.power = Style.Meter(content, { flip = flip, far = look.thin, spark = look.spark })
 	frame.numbers = CreateFrame("Frame", nil, content)
@@ -477,11 +477,11 @@ local function New(part, sample, has)
 		frame.powerText = Style.LitText(frame.numbers, "number", "lit", "CENTER")
 	end
 
-	-- The portrait lies on the bars' start: black, the ring if it has one, the face and the shadow at its edge.
+	-- The portrait lies on the bars' start: the background, the ring if it has one, the face and the shadow at its edge.
 	local disc = CreateFrame("Frame", nil, content)
 	disc:SetFrameLevel(level + 9)
 	frame.disc = disc
-	Style.Texture(disc, "BACKGROUND", "disc", "black"):SetAllPoints()
+	Style.Texture(disc, "BACKGROUND", "disc", "hud"):SetAllPoints()
 	local function Inside(texture, by)
 		texture:SetPoint("TOPLEFT", by, -by)
 		texture:SetPoint("BOTTOMRIGHT", -by, by)
@@ -491,7 +491,7 @@ local function New(part, sample, has)
 	if look.ring > 0 then
 		frame.ring = Inside(Style.Texture(disc, "BORDER", "disc"), look.border)
 		Inside(Style.Texture(disc, "BORDER", "ringShade", nil, 1), look.border)
-		Inside(Style.Texture(disc, "BORDER", "disc", "black", 2), inner)
+		Inside(Style.Texture(disc, "BORDER", "disc", "hud", 2), inner)
 	end
 	frame.portrait = Inside(disc:CreateTexture(nil, "ARTWORK"), inner)
 	local mask = disc:CreateMaskTexture()

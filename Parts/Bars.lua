@@ -1,6 +1,6 @@
 --[[
 Bars: the action bars, and the pet, stance and totem bars that share one place above them. The buttons stay the game's own, so
-keys, paging, cooldowns and dragging work as always; this places them on black trays and gives them our look. Which bars
+keys, paging, cooldowns and dragging work as always; this places them on dark trays and gives them our look. Which bars
 there are is set in the game's own options (Options > Gameplay > Action Bars).
 
 A button sits in a "container" of the game's. Only the containers are moved and scaled, and only out of a fight.
@@ -141,7 +141,7 @@ local function Empty(button, on)
 	button.slot = CreateFrame("Frame", nil, on)
 	button.slot:SetAllPoints(button)
 	button.slot:SetFrameLevel(math.max(0, button:GetFrameLevel() - 1))
-	Style.Texture(button.slot, "BACKGROUND", "white", "slotEmpty"):SetAllPoints()
+	Style.Texture(button.slot, "BACKGROUND", "white", "well"):SetAllPoints()
 	Style.Texture(button.slot, "BACKGROUND", "emptySlot", nil, 2):SetAllPoints()
 end
 
@@ -169,7 +169,7 @@ local function Skin(button, inFlyout)
 
 	button.sheen = Style.Texture(button, "BORDER", "iconSheen")
 	button.sheen:SetAllPoints()
-	button.corners = Style.Sliced(button, "ARTWORK", "corners", "black", 7)
+	button.corners = Style.Sliced(button, "ARTWORK", "corners", "hud", 7)
 	button.light = Style.Texture(button, "ARTWORK", "white", nil, 3)
 	button.light:SetAllPoints()
 	button.light:SetAlpha(0)

@@ -33,7 +33,7 @@ local function PlaceArrow(slot)
 	slot.arrow:SetTexCoord(unpack(TURN[slot:IsPopupOpen() and OPPOSITE[way] or way]))
 end
 
--- Black around a flyout's buttons, as wide as around a bar's. unit: how many of the flyout's own units make one of the bar's.
+-- The tray around a flyout's buttons, as wide as around a bar's. unit: how many of the flyout's own units make one of the bar's.
 local function PlaceTray(tray, first, last, way, unit)
 	if way == "DOWN" or way == "LEFT" then
 		first, last = last, first
@@ -183,7 +183,7 @@ UI.OnLogin(function()
 				if not dressed[button] then
 					dressed[button] = true
 					Style.Texture(button, "BORDER", "iconSheen"):SetAllPoints()
-					Style.Sliced(button, "ARTWORK", "corners", "black", 7)
+					Style.Sliced(button, "ARTWORK", "corners", "hud", 7)
 					local light = button:GetHighlightTexture()
 					light:SetTexture(Look.picture.white)
 					light:SetBlendMode("BLEND")

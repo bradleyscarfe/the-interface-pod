@@ -216,7 +216,13 @@ return function(game)
 	function IsInRaid() return false end
 	function IsInGroup() return members() > 0 end
 	function GetNumGroupMembers() return members() > 0 and members() + 1 or 0 end
-	C_QuestLog = { UnitIsRelatedToActiveQuest = function(id) return game.units[id].quest ~= nil end }
+	-- { xp = , done = , ready = , header = }: done and ready are two ways the game says that one is finished.
+	game.quests = {}
+	function GetQuestLogRewardXP(id) return game.quests[id].xp end
+	C_QuestLog = { GetNumQuestLogEntries = function() return #game.quests end,
+		GetInfo = function(i) return { questID = game.quests[i].header and 0 or i, isHeader = game.quests[i].header or false, isHidden = false } end,
+		IsComplete = function(id) return game.quests[id].done or false end, ReadyForTurnIn = function(id) return game.quests[id].ready end,
+		UnitIsRelatedToActiveQuest = function(id) return game.units[id].quest ~= nil end }
 	local tip = C_TooltipInfo.GetUnit
 	C_TooltipInfo.GetUnit = function(id)
 		local data = tip(id)

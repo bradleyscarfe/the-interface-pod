@@ -9,7 +9,7 @@ Look and shows everywhere. A colour is given by its name in Look, and follows th
 	UI.Style.Bar(frame)                         -- a status bar: bar:Fill(value, max, instantly), bar:Colour("health")
 	UI.Style.Colour(region, "gold")
 	UI.Style.Meter(frame, { flip = true })      -- a bar of the new design, slanted and with light on its end
-	UI.Style.Tray(frame)                        -- solid black with round corners
+	UI.Style.Tray(frame)                        -- in the HUD's own colour, with round corners
 
 A picture made with Slice or Pill is drawn at a scale of its own, and so are its offsets: give it whole corners of
 another frame to stand on, not distances.
@@ -146,7 +146,7 @@ end
 function Style.Bar(parent, withTrail)
 	local bar = Mixin(CreateFrame("StatusBar", nil, parent), Bar)
 	bar:SetStatusBarTexture(Look.picture.bar)
-	bar.empty = Style.Texture(bar, "BACKGROUND", "white", "empty")
+	bar.empty = Style.Texture(bar, "BACKGROUND", "white", "well")
 	bar.empty:SetAllPoints(bar)
 	if withTrail then
 		bar.trail = CreateFrame("StatusBar", nil, bar)
@@ -213,9 +213,9 @@ function Meter:Paint(colours)
 	end
 end
 
--- One colour that is itself hidden, so it can't be mixed: the empty part is black.
+-- One colour that is itself hidden, so it can't be mixed: the empty part has none of it.
 function Meter:PaintPlain(r, g, b)
-	self:Paint({ from = { 0, 0, 0, 1 }, to = { 0, 0, 0, 1 }, empty = { 0, 0, 0, 1 } })
+	self:Paint({ from = { 0, 0, 0, 1 }, to = { 0, 0, 0, 1 }, empty = Look.Colour("well") })
 	self.base:SetVertexColor(r, g, b)
 	self.fade:SetVertexColor(r, g, b)
 end
@@ -399,7 +399,7 @@ function Style.Meter(parent, how)
 	meter.over:SetAllPoints(meter)
 	meter.over:SetFrameLevel(level + 5)
 	if how.corners then
-		Style.Sliced(meter.over, "BORDER", "corners", "black")
+		Style.Sliced(meter.over, "BORDER", "corners", "hud")
 	end
 
 	-- A mask is only as wide as its end: beyond it on the bar's side its edge goes on, which hides nothing.
@@ -418,16 +418,16 @@ function Style.Meter(parent, how)
 end
 
 function Style.Tray(parent, around, picture)
-	local tray = Style.Sliced(parent, "BACKGROUND", picture or "panel", "black", -8)
+	local tray = Style.Sliced(parent, "BACKGROUND", picture or "panel", "hud", -8)
 	tray:SetAllPoints(around or parent)
 	return tray
 end
 
--- A round black plate with a number or a mark in it.
+-- A round plate with a number or a mark in it.
 function Style.Circle(parent, size, kind)
 	local circle = CreateFrame(kind or "Frame", nil, parent)
 	circle:SetSize(size, size)
-	circle.back = Style.Texture(circle, "BACKGROUND", "dot", "black")
+	circle.back = Style.Texture(circle, "BACKGROUND", "dot", "hud")
 	circle.back:SetAllPoints()
 	circle.text = Style.Text(circle, "number", "lit", "CENTER")
 	circle.text:SetPoint("CENTER")

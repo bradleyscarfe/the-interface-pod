@@ -113,7 +113,7 @@ function Plate:Colours()
 		self.health:Paint(Look.MeterOf(unpack(Look.threat[danger])))
 	else
 		local r, g, b = Units.RingColour(self.unit)
-		if UI.issecret(r) then -- a colour that can't be mixed: the same at both ends, on black
+		if UI.issecret(r) then -- a colour that can't be mixed: the same at both ends
 			self.health:PaintPlain(r, g, b)
 		else
 			self.health:Paint(Look.MeterOf(r, g, b))
@@ -175,7 +175,7 @@ end
 
 function Plate:Target()
 	self.chosen = UnitExists("target") and C_NamePlate.GetNamePlateForUnit("target") == self.base
-	local colour = self.chosen and "picked" or "black"
+	local colour = self.chosen and "picked" or "hud"
 	for _, piece in ipairs(self.border) do
 		Style.Colour(piece, colour)
 	end
@@ -275,8 +275,8 @@ local function New(base)
 	body:SetPoint("CENTER")
 	plate.body = body
 	plate.health = Style.Meter(body, { near = "thinMask", far = "thinMask" })
-	-- Black, or light blue around your target: both ends and the middle.
-	plate.border = { Style.End(body, "BACKGROUND", "plateEnd", "black", true), Style.End(body, "BACKGROUND", "plateEnd", "black"), Style.Texture(body, "BACKGROUND", "white", "black") }
+	-- Dark, or light blue around your target: both ends and the middle.
+	plate.border = { Style.End(body, "BACKGROUND", "plateEnd", "hud", true), Style.End(body, "BACKGROUND", "plateEnd", "hud"), Style.Texture(body, "BACKGROUND", "white", "hud") }
 
 	plate.level = Style.Circle(body, look.level)
 	plate.level:SetFrameLevel(body:GetFrameLevel() + 8)

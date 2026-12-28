@@ -40,11 +40,11 @@ function Auras.ShortTime()
 	return short
 end
 
--- For the new design. The edge is a black plate for a buff, and in its type's colour for a debuff.
+-- For the new design. The edge is a dark plate for a buff, and in its type's colour for a debuff.
 local function BuildPlate(options, harmful)
 	return function(button)
 		button:SetSize(options.base, options.base)
-		local edge = Style.Sliced(button, "BACKGROUND", "small", not harmful and "black" or nil)
+		local edge = Style.Sliced(button, "BACKGROUND", "small", not harmful and "hud" or nil)
 		if harmful then
 			button:AddDispelTypeTexture(edge, { showAlways = true, style = Enum.CustomAuraButtonDispelTypeTextureStyle.PreserveAsset, customDispelColorMap = DispelColours() })
 		end

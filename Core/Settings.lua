@@ -74,7 +74,7 @@ Settings.PARTS = {
 	{ key = "chat", name = "Chat", on = true, pixels = true, point = "BOTTOMLEFT", x = 24, y = 24, options = {
 		slider("width", "Width", 480, 280, 900, 10), slider("height", "Height", 228, 120, 600, 4), switch("time", "Times", true), PANEL } },
 	{ key = "tooltip", name = "Tooltip", on = true, pixels = true, point = "BOTTOMRIGHT", x = -24, y = 24, options = { switch("classColour", "Players in class colours", true) } },
-	{ key = "xp", name = "Experience", on = true, fixed = true, options = { slider("height", "Height", 4, 2, 16), switch("text", "Text", true) } },
+	{ key = "xp", name = "Experience", on = true, pixels = true, fixed = true, options = { slider("height", "Height", 14, 2, 24) } },
 	{ key = "menu", name = "Menu and bag buttons", on = false, fixed = true, options = { show(HOVER), PANEL } },
 }
 
@@ -118,7 +118,11 @@ function Settings.Load()
 			end
 		end
 	end
-	TheInterfacePodDB.version = 4
+	-- The fifth redrew the experience bar.
+	if version < 5 and saved.xp then
+		saved.xp = saved.xp.on == false and { on = false } or nil
+	end
+	TheInterfacePodDB.version = 5
 	-- These two are The Pod's now, for all of the addons. What was chosen here goes on there.
 	local hud = saved.hud or {}
 	ThePod.AdoptSettings({ theme = hud.light and "light" or nil, motion = hud.motion })

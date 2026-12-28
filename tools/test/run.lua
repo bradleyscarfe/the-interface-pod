@@ -23,10 +23,18 @@ game.load("ThePod", POD)
 local UI = game.load("TheInterfacePod", ".")
 local S = UI.Settings
 check(ThePod.GetTheme() == "light" and not ThePod.HasMotion() and S.Get("party", "width") == 180, "what was chosen before is lost")
-check(not TheInterfacePodDB.parts.pet and TheInterfacePodDB.parts.hud.glass == nil and TheInterfacePodDB.version == 4, "options that are gone are still saved")
+check(not TheInterfacePodDB.parts.pet and TheInterfacePodDB.parts.hud.glass == nil and TheInterfacePodDB.version == 5, "options that are gone are still saved")
 check(S.Get("bars", "slot") == 40 and not TheInterfacePodDB.parts.bars and not TheInterfacePodDB.parts.cast, "sizes for the old design are still there")
 check(UI.Look.Colour("surface")[1] > 0.9, "the HUD isn't light with The Pod's theme")
 TheInterfacePodDB.parts.party, TheInterfacePodDB.parts.hud = nil, nil
+do
+	local new = TheInterfacePodDB
+	TheInterfacePodDB = { version = 4, parts = { xp = { on = false, height = 6, text = false } } }
+	S.Load()
+	check(S.Get("xp", "height") == 14 and not S.Get("xp", "on"), "the experience bar's old height is still there, or it is on again")
+	TheInterfacePodDB = new
+	S.Load()
+end
 ThePod.SetTheme("dark")
 ThePod.SetMotion(true)
 game.login()
@@ -270,18 +278,70 @@ for _, secret in ipairs({ false, true }) do
 end
 game.secret = false
 
--- Experience, then the highest level with and without a reputation.
-game.rested = 200
-game.fire("UPDATE_EXHAUSTION")
-game.xp = 500
-game.fire("PLAYER_XP_UPDATE", "player")
-game.tick(1)
-game.maxLevel = true
-game.fire("UPDATE_FACTION")
-check(not parts.xp.holder:IsShown(), "an experience bar at the highest level")
-game.faction = { name = "Orgrimmar", reaction = 6, currentStanding = 9000, currentReactionThreshold = 9000, nextReactionThreshold = 21000 }
-game.fire("UPDATE_FACTION")
-check(parts.xp.holder:IsShown(), "no reputation bar")
+-- Experience: there after a gain and for the mouse, with the rested bonus and the finished quests, and gone at the highest level.
+do
+	local holder, meter, bar, words = parts.xp.holder, nil, nil, nil
+	local marks = {}
+	for _, o in ipairs(game.made) do
+		if o._.kind == "StatusBar" and o._.parent and o._.parent._.parent == holder then
+			meter, bar = o, o._.parent
+		end
+	end
+	for _, o in ipairs(game.made) do
+		if o._.parent == meter and o.at then
+			marks[#marks + 1] = o
+		elseif o._.parent and o._.parent._.parent == meter.over then
+			words = o
+		end
+	end
+	local rested, quests, gained = unpack(marks)
+	at(meter, 26, 1440 - 5 - 14, 3440 - 52, 14, "the experience bar")
+	at(bar, 24, 1440 - 3 - 18, 3440 - 48, 18, "the border of the experience bar")
+	check(bar:GetAlpha() == 0 and near(meter._.value * 1000, 380), "the experience bar shows with nothing gained")
+	game.rested, game.quests = 200, { { header = true }, { xp = 50, done = true }, { xp = 30, ready = true }, { xp = 400 } }
+	game.fire("UPDATE_EXHAUSTION")
+	game.fire("QUEST_LOG_UPDATE")
+	game.tick(1)
+	check(bar:GetAlpha() == 0 and near(rested.at * 1000, 580) and near(quests.at * 1000, 460), "the rested bonus or the finished quests are wrong")
+	game.xp, game.rested = 500, 80
+	game.fire("PLAYER_XP_UPDATE", "player")
+	game.tick(0.25)
+	check(near(gained.at * 1000, 500) and near(meter._.value * 1000, 380), "what was gained isn't there first")
+	game.tick(1.3)
+	check(bar:GetAlpha() == 1 and words._.parent:GetAlpha() == 0 and near(meter._.value * 1000, 500) and near(rested.at * 1000, 580), "the bar doesn't run into what was gained")
+	check(words:GetText() == "Lvl " .. game.units.player.level .. " · 500 / 1,000 (50%)", "the bar says " .. words:GetText())
+	game.tick(12)
+	check(bar:GetAlpha() == 1, "the experience bar goes too soon")
+	game.tick(4)
+	check(bar:GetAlpha() == 0, "the experience bar stays")
+	game.over = holder
+	game.tick(0.6)
+	check(bar:GetAlpha() == 1 and words._.parent:GetAlpha() == 1, "the mouse doesn't show the experience bar and its words")
+	game.over = nil
+	game.tick(1.2)
+	check(bar:GetAlpha() == 0 and words._.parent:GetAlpha() == 0, "the experience bar stays after the mouse")
+
+	-- A new level: full first, then from nothing to what is left. The level comes a moment before the rest.
+	game.units.player.level = game.units.player.level + 1
+	game.fire("PLAYER_LEVEL_UP")
+	game.xp, game.rested = 100, 950
+	game.fire("PLAYER_XP_UPDATE", "player")
+	game.tick(1.4)
+	check(near(meter._.value, 1) and meter.spark:GetAlpha() == 0, "the bar doesn't fill up at a new level")
+	game.tick(0.3)
+	check(meter._.value < 0.05, "the bar doesn't start again at a new level")
+	game.tick(1.2)
+	check(near(meter._.value * 1000, 100) and rested.at == 1 and words:GetText():find("^Lvl " .. game.units.player.level), "the bar isn't right after a new level")
+	S.Set("xp", "height", 20)
+	check(near(select(4, pixels(meter)), 20), "the experience bar's height")
+	S.Reset("xp")
+	game.maxLevel = true
+	game.fire("PLAYER_XP_UPDATE", "player")
+	game.tick(0.2)
+	check(not holder:IsShown(), "an experience bar at the highest level")
+	game.maxLevel, game.quests, game.xp, game.rested = false, {}, nil, nil
+	S.Reset("xp")
+end
 game.mail = true
 game.fire("UPDATE_PENDING_MAIL")
 game.fire("ZONE_CHANGED")

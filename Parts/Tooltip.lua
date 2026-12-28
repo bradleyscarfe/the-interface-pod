@@ -28,7 +28,7 @@ UI.OnLogin(function()
 	local skins, theirs = {}, {}
 
 	local function Panel(parent)
-		return Style.Panel(parent, nil, "tip", "tipEdge")
+		return Style.Panel(parent, nil, "hud", "hudEdge")
 	end
 
 	local function Dress(tooltip, skin)

@@ -1,6 +1,6 @@
 # The Interface Pod
 
-A clean, minimal replacement for the HUD in **World of Warcraft: Forever**: slanted bars on black, small round signs, soft fades, and nothing on the screen that you don't need. It only covers the HUD. Bags, quests and other windows stay as they are.
+A clean, minimal replacement for the HUD in **World of Warcraft: Forever**: slanted bars on dark blue, small round signs, soft fades, and nothing on the screen that you don't need. It only covers the HUD. Bags, quests and other windows stay as they are.
 
 > **Made with AI, for fun.** This addon, including its code, artwork and this page, was made with AI. I made it for myself, for fun, and I'm simply putting it out there in case anyone else is interested.
 >
@@ -13,11 +13,11 @@ A clean, minimal replacement for the HUD in **World of Warcraft: Forever**: slan
 - **Focus**, as a small bar
 - **Party** frames with the debuffs you can remove, dimmed when someone is too far away
 - **Buffs and debuffs**, yours beside the map and your target's above its name
-- **Action bars** 1 to 8 and the pet, stance and totem bars: the game's own buttons on black trays, so your keys keep working. Spells that open from a slot look the same, and keep their bar on the screen. Icons turn red when the target is too far away, blue without enough power and grey when they can't be used
+- **Action bars** 1 to 8 and the pet, stance and totem bars: the game's own buttons on dark trays, so your keys keep working. Spells that open from a slot look the same, and keep their bar on the screen. Icons turn red when the target is too far away, blue without enough power and grey when they can't be used
 - **Nameplates** for enemies, with your debuffs, crowd control, their casts, quest progress and, in a group, who is close to attacking you; and simple names over friends
 - **Map**, round, with the area, the time, your group in class colours, and small signs for mail, a queue or a dungeon
 - **Chat** with the time beside each message, a background that is there only for the mouse and while you type and fades 5 seconds after, and a box to type in with a border in the channel's colour
-- **Experience**, or the reputation you follow at the highest level
+- **Experience**, a bar at the bottom of the screen that shows for 15 seconds when you gain some, and for the mouse. Blue is your rested bonus, gold what your finished quests will give
 - **Menu and bag buttons** are hidden, as their keys do the same. You can have them back, for when the mouse is there
 
 By default your own frame and the action bars show in a fight or with a target, and fade away when nothing is going on.

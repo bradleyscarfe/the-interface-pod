@@ -2,7 +2,7 @@
 What preview.py paints: the HUD as on the page "Together" of its design.
 
 "fight": you, a target and three nameplates, both casting; "fight:3": the same as a rogue with so many combo points; "rest": nothing going on; "bars": every action bar, and "flyout": the same with a flyout open; "flyout:<bar>" on another bar than the main one;
-"tooltip": two of the game's tooltips; "chat": the mouse on the chat and
+"xp": the experience bar with the mouse on it; "tooltip": two of the game's tooltips; "chat": the mouse on the chat and
 something being typed; "scrolled": the chat scrolled back; "edit" and "edit:<part>": move mode, on a part's page.
 ]]
 return function(game, scene)
@@ -90,6 +90,11 @@ return function(game, scene)
 				MultiCastFlyoutFrame_ToggleFlyout(MultiCastFlyoutFrame, "slot", MultiCastSlotButton2)
 			end
 		end
+	elseif scene == "xp" then
+		game.quests, game.rested, game.xp = { { xp = 60, done = true } }, 220, 440
+		game.over = UI.Parts.all.xp.holder
+		game.fire("PLAYER_XP_UPDATE", "player")
+		game.tick(0.3)
 	elseif scene == "tooltip" then
 		units.mouseover = { name = "Morrag", player = true, class = "WARRIOR" }
 		GameTooltip_SetDefaultAnchor(GameTooltip)

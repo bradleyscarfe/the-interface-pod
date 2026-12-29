@@ -17,7 +17,7 @@ A clean, minimal replacement for the HUD in **World of Warcraft: Forever**: slan
 - **Nameplates** for enemies, with your debuffs, crowd control, their casts, quest progress and, in a group, who is close to attacking you; and simple names over friends
 - **Map**, round, with the area, the time, your group in class colours, and small signs for mail, a queue or a dungeon
 - **Chat** with the time beside each message, a background that is there only for the mouse and while you type and fades 5 seconds after, and a box to type in with a border in the channel's colour
-- **Experience**, a bar at the bottom of the screen that shows for 15 seconds when you gain some, and for the mouse. Blue is your rested bonus, gold what your finished quests will give
+- **Experience**, a bar at the bottom of the screen that shows for 15 seconds when you gain some, and for the mouse. Blue is your rested bonus, gold what the quests in your log that are ready to hand in will give
 - **Menu and bag buttons** are hidden, as their keys do the same. You can have them back, for when the mouse is there
 
 By default your own frame and the action bars show in a fight or with a target, and fade away when nothing is going on.

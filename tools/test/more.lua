@@ -220,7 +220,8 @@ return function(game)
 	game.quests = {}
 	function GetQuestLogRewardXP(id) return game.quests[id].xp end
 	C_QuestLog = { GetNumQuestLogEntries = function() return #game.quests end,
-		GetInfo = function(i) return { questID = game.quests[i].header and 0 or i, isHeader = game.quests[i].header or false, isHidden = false } end,
+		GetInfo = function(i) return { questID = game.quests[i].header and 0 or i, isHeader = game.quests[i].header or false,
+			isHidden = game.quests[i].hidden or false, isTask = game.quests[i].task or false, isInternalOnly = game.quests[i].internal or false } end,
 		IsComplete = function(id) return game.quests[id].done or false end, ReadyForTurnIn = function(id) return game.quests[id].ready end,
 		UnitIsRelatedToActiveQuest = function(id) return game.units[id].quest ~= nil end }
 	local tip = C_TooltipInfo.GetUnit

@@ -298,7 +298,9 @@ do
 	at(meter, 26, 1440 - 5 - 14, 3440 - 52, 14, "the experience bar")
 	at(bar, 24, 1440 - 3 - 18, 3440 - 48, 18, "the border of the experience bar")
 	check(bar:GetAlpha() == 0 and near(meter._.value * 1000, 380), "the experience bar shows with nothing gained")
-	game.rested, game.quests = 200, { { header = true }, { xp = 50, done = true }, { xp = 30, ready = true }, { xp = 400 } }
+	game.rested, game.quests = 200, { { header = true }, { xp = 50, done = true, ready = true }, { xp = 30, done = true, ready = true },
+		{ xp = 400 }, { xp = 7, ready = true }, { xp = 9, done = true }, { xp = 11, done = true, ready = true, task = true },
+		{ xp = 13, done = true, ready = true, hidden = true }, { xp = 17, done = true, ready = true, internal = true } }
 	game.fire("UPDATE_EXHAUSTION")
 	game.fire("QUEST_LOG_UPDATE")
 	game.tick(1)

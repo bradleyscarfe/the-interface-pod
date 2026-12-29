@@ -7,12 +7,19 @@ the finished quests in your log will give. At the highest level there is no bar.
 local _, UI = ...
 local Style, Look, Anim, Parts = UI.Style, UI.Look, UI.Anim, UI.Parts
 
--- What the quests that are ready to hand in will give.
+-- What the quests that are ready to hand in will give: only those that the quest log shows (so no world tasks or hidden
+-- ones) with every objective done. Ready alone isn't enough, as a quest with nothing to do before handing in may be ready from the start.
+local function Finished(quest)
+	if quest.isHeader or quest.isHidden or quest.isTask or quest.isInternalOnly then
+		return false
+	end
+	return C_QuestLog.IsComplete(quest.questID) and C_QuestLog.ReadyForTurnIn(quest.questID)
+end
 local function FinishedQuests()
 	local sum = 0
 	for i = 1, C_QuestLog.GetNumQuestLogEntries() do
 		local quest = C_QuestLog.GetInfo(i)
-		if quest and not quest.isHeader and not quest.isHidden and (C_QuestLog.IsComplete(quest.questID) or C_QuestLog.ReadyForTurnIn(quest.questID)) then
+		if quest and Finished(quest) then
 			sum = sum + (GetQuestLogRewardXP(quest.questID) or 0)
 		end
 	end

@@ -91,7 +91,7 @@ return function(game, scene)
 			end
 		end
 	elseif scene == "xp" then
-		game.quests, game.rested, game.xp = { { xp = 60, done = true } }, 220, 440
+		game.quests, game.rested, game.xp = { { xp = 60, done = true, ready = true } }, 220, 440
 		game.over = UI.Parts.all.xp.holder
 		game.fire("PLAYER_XP_UPDATE", "player")
 		game.tick(0.3)
